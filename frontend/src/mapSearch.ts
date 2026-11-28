@@ -1,4 +1,4 @@
-import type { Point } from './pricing';
+import { ORIGIN, type Point } from './pricing';
 
 export const MAP_BOUNDS: [Point, Point] = [[-99.4, 19.12], [-98.94, 19.61]];
 
@@ -8,6 +8,12 @@ export function isInMapBounds([lng, lat]: Point) {
   const [[west, south], [east, north]] = MAP_BOUNDS;
   return lng >= west && lng <= east && lat >= south && lat <= north;
 }
+
+const nomaddicts: PlaceMatch = {
+  label: 'Hostal Nomaddicts — Av. Chapultepec 79',
+  point: ORIGIN,
+  approximate: false,
+};
 
 const nonVenueTags = new Set(['place', 'boundary', 'highway', 'natural', 'landuse', 'waterway']);
 
@@ -49,6 +55,12 @@ function placeMatches(payload: unknown): PlaceMatch[] {
 }
 
 export async function searchPlaces(query: string, signal: AbortSignal) {
+  signal.throwIfAborted();
+  const term = query.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  // Resolve the known address to the same point the calculator uses as its origin.
+  const isNomaddicts = /\bnomaddicts\b|\bchapultepec (?:no |num |numero )?79\b|\b79 (?:av |avenida )?chapultepec\b/.test(term);
+  if (isNomaddicts && isInMapBounds(nomaddicts.point)) return [nomaddicts];
+
   const url = new URL('https://photon.komoot.io/api/');
   url.search = new URLSearchParams({
     q: query,
