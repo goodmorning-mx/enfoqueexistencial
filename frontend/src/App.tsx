@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { dismissOnBackdrop } from './dialogBackdrop';
 import FlyingPosters from './effects/FlyingPosters.jsx';
 import Particles from './effects/Particles.jsx';
 import QuotePanel from './QuotePanel';
@@ -125,7 +126,7 @@ export default function App() {
         </a>
       </footer>
 
-      <dialog ref={about} className="modal" aria-labelledby="about-title">
+      <dialog {...dismissOnBackdrop} ref={about} className="modal" aria-labelledby="about-title">
         <form method="dialog"><button className="icon-button modal-close" aria-label="Cerrar">×</button></form>
         <p className="kicker">CÓMO FUNCIONA</p>
         <h2 id="about-title">Tú eliges el lugar.</h2>
@@ -134,7 +135,7 @@ export default function App() {
         <p>Si hay ruido, podemos usar audífonos. Si prefieres escribir en un sitio público, podemos comunicarnos por texto mientras estamos ahí, en persona.</p>
       </dialog>
 
-      <dialog ref={gallery} className="modal photo-modal" aria-label="Galería de Ciudad de México">
+      <dialog {...dismissOnBackdrop} ref={gallery} className="modal photo-modal" aria-label="Galería de Ciudad de México">
         <form method="dialog"><button className="icon-button modal-close" aria-label="Cerrar galería">×</button></form>
         <img src={posters[photo]} alt={photos[photo].alt} />
         <div className="photo-controls">
