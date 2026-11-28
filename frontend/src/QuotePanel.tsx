@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { dismissOnBackdrop } from './dialogBackdrop';
 import SessionMap from './SessionMap';
 import {
   BASE, DISCOUNTS, HOURS, INCLUDED_RADIUS, LAST_MINUTE_DISCOUNT, MINIMUM, ORIGIN, PLACE_SURCHARGES,
@@ -107,7 +108,7 @@ export default function QuotePanel({ reducedMotion }: { reducedMotion: boolean }
         <p className="quote-note">{!validTicket ? 'Ingresa un costo de entrada entre $0 y $100,000.' : hour === null ? 'Elige otra fecha para cotizar.' : lastMinute && quote && quote.discount > DISCOUNTS[plan] ? 'Incluye beneficio de última hora. Cotización sin reserva.' : 'Estimación en hora de CDMX. Confirma disponibilidad al agendar.'}</p>
       </div>
 
-      <dialog ref={tariff} className="modal tariff-modal" aria-labelledby="tariff-title">
+      <dialog {...dismissOnBackdrop} ref={tariff} className="modal tariff-modal" aria-labelledby="tariff-title">
         <form method="dialog"><button className="icon-button modal-close" aria-label="Cerrar desglose">×</button></form>
         <p className="kicker">TU COTIZACIÓN</p>
         <h2 id="tariff-title">Cómo se calcula.</h2>
