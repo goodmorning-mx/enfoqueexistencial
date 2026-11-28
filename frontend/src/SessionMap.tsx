@@ -151,9 +151,9 @@ export default function SessionMap({ point, price, onPoint, reducedMotion }: {
           mouseInteraction={false} intro={false} dpr={1} />}
       </div>
       <div className="map-top">
-        <AddressSearch onSelect={address => {
-          onPoint(address);
-          map.current?.easeTo({ center: address, zoom: 15, duration: reducedMotion ? 0 : 450 });
+        <AddressSearch onSelect={location => {
+          onPoint(location);
+          map.current?.easeTo({ center: location, zoom: 15, duration: reducedMotion ? 0 : 450 });
           container.current?.focus({ preventScroll: true });
         }} />
         <span className="map-led"><i /> CDMX</span>

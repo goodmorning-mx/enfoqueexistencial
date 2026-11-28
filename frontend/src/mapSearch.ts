@@ -2,19 +2,21 @@ import type { Point } from './pricing';
 
 export const MAP_BOUNDS: [Point, Point] = [[-99.4, 19.12], [-98.94, 19.61]];
 
-export type AddressMatch = { label: string; point: Point; approximate: boolean };
+export type PlaceMatch = { label: string; point: Point; approximate: boolean };
 
 export function isInMapBounds([lng, lat]: Point) {
   const [[west, south], [east, north]] = MAP_BOUNDS;
   return lng >= west && lng <= east && lat >= south && lat <= north;
 }
 
-function addressMatches(payload: unknown): AddressMatch[] {
+const nonVenueTags = new Set(['place', 'boundary', 'highway', 'natural', 'landuse', 'waterway']);
+
+function placeMatches(payload: unknown): PlaceMatch[] {
   if (!payload || typeof payload !== 'object' || !('features' in payload) || !Array.isArray(payload.features)) {
-    throw new Error('Invalid address search response');
+    throw new Error('Invalid place search response');
   }
 
-  const matches = new Map<string, AddressMatch>();
+  const matches = new Map<string, PlaceMatch>();
   for (const feature of payload.features) {
     const coords = feature?.geometry?.coordinates;
     if (feature?.geometry?.type !== 'Point' || !Array.isArray(coords)) continue;
@@ -25,18 +27,28 @@ function addressMatches(payload: unknown): AddressMatch[] {
 
     const properties = feature.properties;
     const field = (key: string) => typeof properties?.[key] === 'string' ? properties[key].trim() as string : '';
-    const street = field('street') || (field('osm_key') === 'highway' ? field('name') : '');
-    if (!street) continue;
+    const name = field('name');
+    const layer = field('type');
+    const tag = field('osm_key');
+    const street = field('street') || (layer === 'street' || tag === 'highway' ? name : '');
+    // Photon indexes named establishments in both its house and other layers.
+    const venue = (!layer || layer === 'house' || layer === 'other')
+      && (layer || tag) && !nonVenueTags.has(tag) && name !== street ? name : '';
+    if (!street && !venue) continue;
+
     const number = field('housenumber');
+    const address = street ? [street, number].filter(Boolean).join(' ') : '';
     const locality = field('district') || field('locality');
-    const label = [[street, number].filter(Boolean).join(' '), locality, field('postcode'), field('city')]
+    const label = [venue, address, locality, field('postcode'), field('city')]
       .filter((part, index, parts) => part && parts.indexOf(part) === index).join(', ');
-    if (!matches.has(label)) matches.set(label, { point, label, approximate: !number });
+    // Keep branches with the same name when the provider gives different locations.
+    const key = venue ? `${label}:${point.join(',')}` : label;
+    if (!matches.has(key)) matches.set(key, { point, label, approximate: !venue && !number });
   }
   return [...matches.values()].sort((a, b) => Number(a.approximate) - Number(b.approximate)).slice(0, 6);
 }
 
-export async function searchAddresses(query: string, signal: AbortSignal) {
+export async function searchPlaces(query: string, signal: AbortSignal) {
   const url = new URL('https://photon.komoot.io/api/');
   url.search = new URLSearchParams({
     q: query,
@@ -46,7 +58,8 @@ export async function searchAddresses(query: string, signal: AbortSignal) {
   }).toString();
   url.searchParams.append('layer', 'house');
   url.searchParams.append('layer', 'street');
+  url.searchParams.append('layer', 'other');
   const response = await fetch(url, { signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
-  if (!response.ok) throw new Error('Address search unavailable');
-  return addressMatches(await response.json());
+  if (!response.ok) throw new Error('Place search unavailable');
+  return placeMatches(await response.json());
 }

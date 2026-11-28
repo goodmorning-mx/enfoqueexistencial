@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Point } from './pricing';
-import { searchAddresses, type AddressMatch } from './mapSearch';
+import { searchPlaces, type PlaceMatch } from './mapSearch';
 
 const messages = {
   idle: '',
-  loading: 'Buscando direcciones…',
-  empty: 'No encontramos direcciones en el área del mapa. Prueba con otra calle o mueve el pin.',
+  loading: 'Buscando lugares…',
+  empty: 'No encontramos coincidencias en el área del mapa. Prueba otro nombre o dirección, o mueve el pin.',
   error: 'La búsqueda no está disponible por el momento. Puedes mover el pin.',
   ready: '',
   selected: 'Pin actualizado.',
@@ -13,7 +13,7 @@ const messages = {
 
 export default function AddressSearch({ onSelect }: { onSelect: (point: Point) => void }) {
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<AddressMatch[]>([]);
+  const [results, setResults] = useState<PlaceMatch[]>([]);
   const [status, setStatus] = useState<keyof typeof messages>('idle');
   const input = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController | null>(null);
@@ -41,7 +41,7 @@ export default function AddressSearch({ onSelect }: { onSelect: (point: Point) =
       setStatus('error');
     }, 8_000);
     try {
-      const matches = await searchAddresses(term, controller.signal);
+      const matches = await searchPlaces(term, controller.signal);
       if (controller.signal.aborted) return;
       setResults(matches);
       setStatus(matches.length ? 'ready' : 'empty');
@@ -54,7 +54,7 @@ export default function AddressSearch({ onSelect }: { onSelect: (point: Point) =
   };
 
   return (
-    <form className="map-search" role="search" aria-label="Direcciones en el mapa" onSubmit={submit}
+    <form className="map-search" role="search" aria-label="Buscar en el mapa" onSubmit={submit}
       onKeyDown={event => {
         if (event.key === 'Escape') {
           clearSearch();
@@ -62,8 +62,8 @@ export default function AddressSearch({ onSelect }: { onSelect: (point: Point) =
         }
       }}>
       <div className="map-search-row">
-        <label className="sr-only" htmlFor="map-address">Buscar dirección</label>
-        <input id="map-address" ref={input} type="search" placeholder="Buscar dirección"
+        <label className="sr-only" htmlFor="map-address">Buscar establecimiento o dirección</label>
+        <input id="map-address" ref={input} type="search" placeholder="Lugar o dirección"
           autoComplete="off" minLength={3} maxLength={160} required
           aria-describedby="map-search-privacy" value={query} onChange={event => {
             clearSearch();
@@ -76,9 +76,9 @@ export default function AddressSearch({ onSelect }: { onSelect: (point: Point) =
         {status === 'ready' ? `Coincidencias: ${results.length}.` : messages[status]}
       </p>
       {results.length > 0 && (
-        <ul className="map-search-results" aria-label="Direcciones encontradas">
+        <ul className="map-search-results" aria-label="Lugares y direcciones encontrados">
           {results.map(result => (
-            <li key={result.label}>
+            <li key={`${result.label}:${result.point.join(',')}`}>
               <button type="button" onClick={() => {
                 onSelect(result.point);
                 setQuery('');
