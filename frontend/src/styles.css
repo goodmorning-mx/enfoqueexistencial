@@ -347,6 +347,10 @@ h1, h2, p { margin: 0; }
 .rates dd { margin: 0; white-space: nowrap; }
 .rates-total { color: var(--accent); }
 
+@media (max-width: 760px), (pointer: coarse) {
+  html, body { overscroll-behavior-y: none; }
+}
+
 @media (max-width: 760px) {
   :root { --page-pad: clamp(13px, 5vw, 25px); }
   .site-header { height: 56px; }
