@@ -3,6 +3,7 @@ import { dismissOnBackdrop } from './dialogBackdrop';
 import FlyingPosters from './effects/FlyingPosters.jsx';
 import Particles from './effects/Particles.jsx';
 import QuotePanel from './QuotePanel';
+import { enablePullToRefresh } from './pullToRefresh';
 
 const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
 const photoBase = 'https://images.unsplash.com/';
@@ -31,6 +32,7 @@ export default function App() {
   const [question, setQuestion] = useState(0);
   const [photo, setPhoto] = useState(0);
   const [webgl, setWebgl] = useState(false);
+  const surface = useRef<HTMLDivElement>(null);
   const about = useRef<HTMLDialogElement>(null);
   const gallery = useRef<HTMLDialogElement>(null);
   const reducedMotion = useReducedMotion();
@@ -40,13 +42,17 @@ export default function App() {
     gl?.getExtension('WEBGL_lose_context')?.loseContext();
   }, []);
 
+  useEffect(() => {
+    if (surface.current) return enablePullToRefresh(surface.current);
+  }, []);
+
   const showPhoto = (index: number) => {
     setPhoto(index);
     gallery.current?.showModal();
   };
 
   return (
-    <div className="site" data-api-url={apiUrl}>
+    <div ref={surface} className="site" data-api-url={apiUrl}>
       <div className="starfield" aria-hidden="true">
         {webgl && !reducedMotion && (
           <Particles particleColors={['#dedee6', '#b8e56b']} particleCount={190} particleSpread={12}
