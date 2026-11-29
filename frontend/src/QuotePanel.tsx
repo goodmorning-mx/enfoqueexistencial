@@ -23,7 +23,6 @@ export default function QuotePanel({ reducedMotion }: { reducedMotion: boolean }
   const [point, setPoint] = useState<Point>(ORIGIN);
   const [placeType, setPlaceType] = useState<PlaceType>('inside');
   const [plan, setPlan] = useState<Plan>('single');
-  const [ticket, setTicket] = useState('');
   const [openSlots, setOpenSlots] = useState<ReadonlySet<string>>(new Set());
   const tariff = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -54,9 +53,7 @@ export default function QuotePanel({ reducedMotion }: { reducedMotion: boolean }
   const hour = minutesUntil(selectedDate, chosenHour, now) > 0 ? chosenHour : firstHour(selectedDate, now);
   const minutes = hour === null ? NaN : minutesUntil(selectedDate, hour, now);
   const lastMinute = hour !== null && minutes > 0 && minutes <= 24 * 60 && openSlots.has(slotKey(selectedDate, hour));
-  const ticketAmount = Number(ticket);
-  const validTicket = placeType !== 'event' || (Number.isFinite(ticketAmount) && ticketAmount >= 0 && ticketAmount <= 100_000);
-  const quote = hour === null || !validTicket ? null : quoteSession({ point, hour, placeType, plan, ticket: ticketAmount, lastMinute });
+  const quote = hour === null ? null : quoteSession({ point, hour, placeType, plan, lastMinute });
 
   return (
     <section className="quote-pane pane" aria-labelledby="quote-title">
@@ -79,16 +76,11 @@ export default function QuotePanel({ reducedMotion }: { reducedMotion: boolean }
           <label>Modalidad<select value={placeType} onChange={event => setPlaceType(event.target.value as PlaceType)}>
             <option value="inside">Establecimiento</option>
             <option value="outside">Al aire libre</option>
-            <option value="event">Evento de paga</option>
           </select></label>
           <label>Tipo de sesión<select value={plan} onChange={event => setPlan(event.target.value as Plan)}>
             <option value="single">Sesión única</option><option value="first">Primera valoración</option><option value="monthly">Paquete de 4</option>
           </select></label>
         </div>
-        {placeType === 'event' && <label className="ticket">
-          Entrada del terapeuta por sesión (MXN) <input type="number" min="0" max="100000" step="0.01" placeholder="0" value={ticket}
-            aria-invalid={!validTicket} onChange={event => setTicket(event.target.value)} />
-        </label>}
         <div className="quote-summary">
           <div className="quote-total">
             <div className="amount">
@@ -104,7 +96,7 @@ export default function QuotePanel({ reducedMotion }: { reducedMotion: boolean }
             <span className="sr-only"> en Google Calendar (abre en otra pestaña)</span>
           </a>
         </div>
-        <p className="quote-note">{!validTicket ? 'Ingresa un costo de entrada entre $0 y $100,000.' : hour === null ? 'Elige otra fecha para cotizar.' : lastMinute && quote && quote.discount > DISCOUNTS[plan] ? 'Incluye beneficio de última hora. Cotización sin reserva.' : 'Estimación en hora de CDMX. Confirma disponibilidad al agendar.'}</p>
+        <p className="quote-note">{hour === null ? 'Elige otra fecha para cotizar.' : lastMinute && quote && quote.discount > DISCOUNTS[plan] ? 'Incluye beneficio de última hora. Cotización sin reserva.' : 'Estimación en hora de CDMX. Confirma disponibilidad al agendar.'}</p>
       </div>
 
       <dialog {...dismissOnBackdrop} ref={tariff} className="modal tariff-modal" aria-labelledby="tariff-title">
@@ -116,14 +108,13 @@ export default function QuotePanel({ reducedMotion }: { reducedMotion: boolean }
           <div><dt>Traslado · {quote.distance.toFixed(1)} km</dt><dd>+{money(quote.travel)}</dd></div>
           <div><dt>Ajuste por horario</dt><dd>+{money(quote.hour)}</dd></div>
           <div><dt>Ajuste por modalidad</dt><dd>+{money(quote.place)}</dd></div>
-          {placeType === 'event' && <div><dt>Entrada del terapeuta por sesión</dt><dd>+{money(quote.ticket)}</dd></div>}
           <div><dt>{plan === 'monthly' ? 'Descuentos en la primera de las 4 sesiones' : 'Descuentos aplicados'}</dt><dd>−{money(quote.discount)}</dd></div>
           {plan === 'monthly' && <div><dt>Descuento en cada sesión restante</dt><dd>−{money(DISCOUNTS.monthly)}</dd></div>}
           <div className="rates-total"><dt>{plan === 'monthly' ? 'Total por 4 sesiones' : 'Total por hora'}</dt><dd>{money(quote.total)} MXN</dd></div>
         </dl>}
         <p>El traslado está incluido hasta {INCLUDED_RADIUS} km en línea recta desde la esquina de Av. Chapultepec y Av. Cuauhtémoc. Fuera de ese radio, se estiman $22 MXN por km adicional.</p>
         <p>La primera valoración reduce hasta {money(DISCOUNTS.first)}. El paquete reduce {money(DISCOUNTS.monthly)} por sesión. Las horas confirmadas como libres en las próximas 24 horas reciben hasta {money(LAST_MINUTE_DISCOUNT)} adicionales de descuento en esa sesión. La tarifa de sesión tiene un mínimo de {money(MINIMUM)} MXN.</p>
-        <p>Las sesiones duran una hora. Puedes cotizar a las {HOURS.map(hourLabel).join(', ')}. Los espacios libres se confirman en Google Calendar. En un evento de paga, tu propia entrada se cubre por separado.</p>
+        <p>Las sesiones duran una hora. Puedes cotizar a las {HOURS.map(hourLabel).join(', ')}. Los espacios libres se confirman en Google Calendar. Puedes pagar en efectivo o mediante transferencia bancaria.</p>
       </dialog>
     </section>
   );
