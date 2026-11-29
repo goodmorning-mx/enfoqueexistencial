@@ -65,13 +65,12 @@ export default function AddressSearch({ onSelect }: { onSelect: (point: Point) =
         <label className="sr-only" htmlFor="map-address">Buscar establecimiento o dirección</label>
         <input id="map-address" ref={input} type="search" placeholder="Lugar o dirección"
           autoComplete="off" minLength={3} maxLength={160} required
-          aria-describedby="map-search-privacy" value={query} onChange={event => {
+          value={query} onChange={event => {
             clearSearch();
             setQuery(event.target.value);
           }} />
         <button type="submit" disabled={status === 'loading' || query.trim().length < 3}>Buscar</button>
       </div>
-      <p id="map-search-privacy" className="map-search-hint">Photon recibe la búsqueda. Evita datos personales.</p>
       <p className={status === 'ready' ? 'sr-only' : 'map-search-status'} role="status">
         {status === 'ready' ? `Coincidencias: ${results.length}.` : messages[status]}
       </p>
