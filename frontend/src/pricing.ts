@@ -1,5 +1,5 @@
 export type Point = [longitude: number, latitude: number];
-export type PlaceType = 'inside' | 'outside' | 'event';
+export type PlaceType = 'inside' | 'outside';
 export type Plan = 'single' | 'first' | 'monthly';
 
 // Nomaddicts Hostal, Av. Chapultepec 79, Ciudad de México.
@@ -8,7 +8,7 @@ export const INCLUDED_RADIUS = 2;
 export const MINIMUM = 350;
 export const BASE = 410;
 export const PACKAGE_SIZE = 4;
-export const PLACE_SURCHARGES: Record<PlaceType, number> = { inside: 0, outside: 30, event: 60 };
+export const PLACE_SURCHARGES: Record<PlaceType, number> = { inside: 0, outside: 30 };
 export const HOURS = [15, 17, 19, 21] as const;
 export type Hour = (typeof HOURS)[number];
 export const HOUR_SURCHARGES: Record<Hour, number> = {
@@ -59,7 +59,6 @@ export function quoteSession(options: {
   hour: Hour;
   placeType: PlaceType;
   plan: Plan;
-  ticket: number;
   lastMinute: boolean;
 }) {
   const distance = distanceKm(options.point);
@@ -67,11 +66,10 @@ export function quoteSession(options: {
   const travel = Math.round(Math.max(0, distance - INCLUDED_RADIUS) * 22);
   const hour = HOUR_SURCHARGES[options.hour];
   const place = PLACE_SURCHARGES[options.placeType];
-  const ticket = options.placeType === 'event' ? options.ticket : 0;
   const subtotal = BASE + travel + hour + place;
   const followup = Math.max(MINIMUM, subtotal - DISCOUNTS[options.plan]);
   const first = Math.max(MINIMUM, followup - (options.lastMinute ? LAST_MINUTE_DISCOUNT : 0));
   const sessions = options.plan === 'monthly' ? PACKAGE_SIZE : 1;
-  const total = first + (sessions - 1) * followup + sessions * ticket;
-  return { distance, travel, hour, place, ticket, discount: subtotal - first, total, perSession: total / sessions };
+  const total = first + (sessions - 1) * followup;
+  return { distance, travel, hour, place, discount: subtotal - first, total, perSession: total / sessions };
 }
