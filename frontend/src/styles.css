@@ -283,7 +283,8 @@ h1, h2, p { margin: 0; }
   margin-top: 5px;
   font: .77rem 'Space Grotesk', system-ui, sans-serif;
 }
-.fields input[type='date'] { min-inline-size: 0; }.quote-summary {
+.fields input[type='date'] { min-inline-size: 0; }
+.quote-summary {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
