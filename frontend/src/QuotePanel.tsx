@@ -10,6 +10,7 @@ import {
 
 const modalities = { inside: 'Establecimiento', outside: 'Al aire libre' } satisfies Record<PlaceType, string>;
 const plans = { single: 'Sesión única', first: 'Primera valoración', monthly: 'Paquete de 4' } satisfies Record<Plan, string>;
+const originLabel = 'Av. Chapultepec esquina con Av. Cuauhtémoc, CDMX';
 
 const dateForNextWindow = (now: Date) => {
   const today = localToday(now);
@@ -22,7 +23,7 @@ export default function QuotePanel({ reducedMotion }: { reducedMotion: boolean }
   const [now, setNow] = useState(() => new Date());
   const [date, setDate] = useState(() => dateForNextWindow(now));
   const [chosenHour, setChosenHour] = useState<Hour>(() => firstHour(date, now) ?? HOURS[0]);
-  const [location, setLocation] = useState<{ point: Point; label: string }>({ point: ORIGIN, label: '' });
+  const [location, setLocation] = useState<{ point: Point; label: string }>({ point: ORIGIN, label: originLabel });
   const [placeType, setPlaceType] = useState<PlaceType>('inside');
   const [plan, setPlan] = useState<Plan>('single');
   const [booking, setBooking] = useState<BookingDetails | null>(null);
@@ -62,6 +63,7 @@ export default function QuotePanel({ reducedMotion }: { reducedMotion: boolean }
     if (hour === null || !quote) return;
     setBooking({
       place: location.label,
+      point: location.point,
       date: selectedDate,
       time: hourLabel(hour),
       modality: modalities[placeType],
@@ -79,7 +81,12 @@ export default function QuotePanel({ reducedMotion }: { reducedMotion: boolean }
         <p>Busca un lugar o mueve el pin.<br />Elige fecha, hora y modalidad.</p>
       </div>
       <SessionMap point={location.point} price={quote ? money(quote.perSession) + ' / h' : 'Elige un horario'}
-        onPoint={(point, label = '') => setLocation({ point, label })} reducedMotion={reducedMotion} />
+        onPoint={(point, label) => setLocation(current => {
+          const samePoint = current.point[0] === point[0] && current.point[1] === point[1];
+          if (!label && samePoint) return current;
+          const isOrigin = point[0] === ORIGIN[0] && point[1] === ORIGIN[1];
+          return { point, label: label ?? (isOrigin ? originLabel : '') };
+        })} reducedMotion={reducedMotion} />
 
       <div className="quote-config">
         <div className="fields">

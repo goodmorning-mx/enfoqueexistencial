@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { dismissOnBackdrop } from './dialogBackdrop';
+import { findPlaceNearPin } from './mapSearch';
+import type { Point } from './pricing';
 
 const instagramChat = 'https://ig.me/m/yoexistocdmx';
 const instagramProfile = 'https://www.instagram.com/yoexistocdmx/';
@@ -8,6 +10,7 @@ const nonBlank = '.*\\S.*';
 
 export type BookingDetails = {
   place: string;
+  point: Point;
   date: string;
   time: string;
   modality: string;
@@ -16,8 +19,13 @@ export type BookingDetails = {
 };
 
 export default function BookingDialog({ details, onClose }: { details: BookingDetails; onClose: () => void }) {
+  const [lng, lat] = details.point;
+  const coordinates = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+  const pinLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(coordinates)}`;
   const [name, setName] = useState('');
-  const [place, setPlace] = useState(details.place);
+  const [place, setPlace] = useState(details.place || `Pin en el mapa (${coordinates})`);
+  const [lookingUpPlace, setLookingUpPlace] = useState(!details.place);
+  const editedPlace = useRef(false);
   const [copyState, setCopyState] = useState<'idle' | 'copying' | 'manual'>('idle');
   const dialog = useRef<HTMLDialogElement>(null);
   const preview = useRef<HTMLTextAreaElement>(null);
@@ -28,6 +36,7 @@ export default function BookingDialog({ details, onClose }: { details: BookingDe
     '',
     `👤 Nombre: ${name.trim() || '[tu nombre]'}`,
     `📍 Lugar: ${place.trim() || '[lugar o dirección]'}`,
+    `🗺️ Pin de la cotización: ${pinLink}`,
     `📅 Fecha: ${formattedDate}`,
     `🕒 Hora: ${details.time} (CDMX)`,
     `🤝 Modalidad: ${details.modality}`,
@@ -41,9 +50,34 @@ export default function BookingDialog({ details, onClose }: { details: BookingDe
     dialog.current?.showModal();
   }, []);
 
+  useEffect(() => {
+    if (details.place) return;
+    const request = new AbortController();
+    const timer = window.setTimeout(() => {
+      request.abort();
+      setLookingUpPlace(false);
+    }, 4_000);
+
+    void findPlaceNearPin(details.point, request.signal).then(label => {
+      if (!request.signal.aborted && !editedPlace.current && label) {
+        setPlace(`Cerca de ${label}`.slice(0, 300));
+      }
+    }).catch(() => {
+      // The coordinates already shown in the field are the fallback.
+    }).finally(() => {
+      window.clearTimeout(timer);
+      if (!request.signal.aborted) setLookingUpPlace(false);
+    });
+
+    return () => {
+      window.clearTimeout(timer);
+      request.abort();
+    };
+  }, [details.place, details.point]);
+
   async function openInstagram(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (copying) return;
+    if (copying || lookingUpPlace) return;
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
     const destination = submitter?.id === 'booking-web' ? instagramProfile : instagramChat;
     setCopyState('copying');
@@ -72,13 +106,19 @@ export default function BookingDialog({ details, onClose }: { details: BookingDe
           <label>Tu nombre<input autoComplete="name" maxLength={100} required pattern={nonBlank} value={name}
             readOnly={copying} onChange={event => { setName(event.target.value); setCopyState('idle'); }} /></label>
           <label>Lugar o dirección del pin<input autoComplete="off" maxLength={300} required pattern={nonBlank} value={place}
-            readOnly={copying} onChange={event => { setPlace(event.target.value); setCopyState('idle'); }} /></label>
+            readOnly={copying} onChange={event => {
+              editedPlace.current = true;
+              setLookingUpPlace(false);
+              setPlace(event.target.value);
+              setCopyState('idle');
+            }} /></label>
         </div>
+        {lookingUpPlace && <p className="booking-help" role="status">Buscando una dirección cerca del pin…</p>}
         <label className="booking-preview">Mensaje para Instagram
           <textarea ref={preview} value={message} rows={7} readOnly />
         </label>
         <p className="booking-help">Al continuar se copia el mensaje. Pégalo y envíalo en el chat para confirmar disponibilidad.</p>
-        <button className="book-appointment" type="submit" disabled={copying}>
+        <button className="book-appointment" type="submit" disabled={copying || lookingUpPlace}>
           {copying ? 'Copiando…' : 'Mandar Este Mensaje A Nuestro Instagram'} <span aria-hidden="true">↗</span>
         </button>
         {copyState === 'manual' ? (
@@ -88,7 +128,7 @@ export default function BookingDialog({ details, onClose }: { details: BookingDe
             <a href={instagramProfile} className="plain-button">Abrir perfil en Instagram web</a>
           </div>
         ) : (
-          <button className="plain-button booking-web" id="booking-web" type="submit" disabled={copying}>
+          <button className="plain-button booking-web" id="booking-web" type="submit" disabled={copying || lookingUpPlace}>
             Si el chat no abre, ve al perfil y toca «Mensaje»
           </button>
         )}
