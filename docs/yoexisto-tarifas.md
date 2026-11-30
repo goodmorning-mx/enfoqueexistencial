@@ -26,6 +26,8 @@ Los ajustes se editan en `frontend/src/pricing.ts`. El traslado es una aproximac
 
 La persona elige efectivo o transferencia bancaria en la tarjeta. El mensaje incluye la opción elegida. El pago se realiza en persona al iniciar la sesión, en el punto de encuentro.
 
+La tarjeta permite indicar de forma opcional la urgencia del 0 (Menos urgente) al 5 (Desesperación). Cuando se elige un nivel, se incluye en la vista previa y en el mensaje que se copia.
+
 ## Dependencias y reversión
 
 La cartografía usa [OpenFreeMap](https://openfreemap.org/) y MapLibre GL JS. El buscador reconoce Hostal Nomaddicts por nombre o por Av. Chapultepec 79 y usa el origen del cotizador para ubicarlo. Para las demás búsquedas, el navegador envía el texto a [Photon](https://github.com/komoot/photon) al pulsar «Buscar». El buscador admite nombres de establecimientos, calles y direcciones. Restringe la búsqueda a los límites navegables del mapa y valida las coordenadas antes de mostrar resultados. Muestra el nombre del establecimiento y su dirección o zona cuando están disponibles. Marca como aproximadas las coincidencias de calle sin número. La disponibilidad y precisión dependen del servicio público y de los datos de OpenStreetMap. El pin permite cotizar manualmente si un lugar o una dirección no aparecen. La galería usa fotos de CDMX con créditos y los efectos de React Bits vendorizados en `frontend/src/effects/`. Para revertir la versión de DEV, abrir un PR que revierta el commit de integración y verificar `/version.json` después del despliegue.
