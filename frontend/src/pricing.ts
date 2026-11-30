@@ -9,10 +9,10 @@ export const MINIMUM = 350;
 export const BASE = 410;
 export const PACKAGE_SIZE = 4;
 export const PLACE_SURCHARGES: Record<PlaceType, number> = { inside: 0, outside: 30 };
-export const HOURS = [15, 17, 19, 21] as const;
+export const HOURS = [15, 16, 17, 18, 19, 20, 21] as const;
 export type Hour = (typeof HOURS)[number];
 export const HOUR_SURCHARGES: Record<Hour, number> = {
-  15: 0, 17: 15, 19: 30, 21: 25,
+  15: 0, 16: 0, 17: 15, 18: 0, 19: 30, 20: 0, 21: 25,
 };
 export const DISCOUNTS = { single: 0, first: 60, monthly: 40 };
 export const LAST_MINUTE_DISCOUNT = 25;
@@ -71,5 +71,6 @@ export function quoteSession(options: {
   const first = Math.max(MINIMUM, followup - (options.lastMinute ? LAST_MINUTE_DISCOUNT : 0));
   const sessions = options.plan === 'monthly' ? PACKAGE_SIZE : 1;
   const total = first + (sessions - 1) * followup;
-  return { distance, travel, hour, place, discount: subtotal - first, total, perSession: total / sessions };
+  return { distance, travel, hour, place, discount: subtotal - first, total, perSession: total / sessions,
+    firstSession: first, regularSession: followup };
 }
