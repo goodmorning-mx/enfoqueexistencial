@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     app_env: str = Field(default="local", alias="APP_ENV")
     source_commit: str = Field(default="unknown", alias="SOURCE_COMMIT")
     cors_origins: str = Field(default="http://localhost:5173", alias="CORS_ORIGINS")
-    booking_owner_key: SecretStr | None = Field(default=None, alias="BOOKING_OWNER_KEY")
+    gm_auth_jwt_secret: SecretStr | None = Field(default=None, alias="GM_AUTH_JWT_SECRET")
     database_url: str = Field(
         default="postgresql+psycopg://goodmorning:goodmorning_local_password@localhost:5432/goodmorning_mvp",
         alias="DATABASE_URL",

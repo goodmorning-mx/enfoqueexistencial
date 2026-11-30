@@ -1,15 +1,12 @@
 """Appointment requests, private tracking and atomic schedule protection."""
 
 from datetime import date, datetime, time
-from functools import lru_cache
 from hashlib import sha256
-from hmac import compare_digest
 from typing import Annotated, Literal
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, StringConstraints, UUID4, field_validator
 from sqlalchemy import (
     JSON, CheckConstraint, Column, Date, DateTime, ForeignKey, Integer, MetaData,
@@ -18,8 +15,8 @@ from sqlalchemy import (
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import IntegrityError
 
-from app.config import get_settings
-from app.database import create_database_engine
+from app.booking_auth import active_owner, get_booking_auth, require_owner
+from app.database import get_database_engine as db_engine
 
 router = APIRouter(prefix="/appointments", tags=["appointments"])
 metadata = MetaData()
@@ -48,8 +45,6 @@ occupied_hours = Table(
 
 HOURS = tuple(range(15, 22))
 LOCAL_TIME = ZoneInfo("America/Mexico_City")
-auth = HTTPBearer(auto_error=False)
-db_engine = lru_cache(maxsize=1)(create_database_engine)
 
 
 class AppointmentInput(BaseModel):
@@ -97,18 +92,8 @@ def blocked_hours(connection: Connection, day: date) -> list[int]:
     return [hour for hour in HOURS if hour in occupied or hour + 1 in occupied]
 
 
-def owner_key() -> str:
-    secret = get_settings().booking_owner_key
-    return secret.get_secret_value() if secret is not None else ""
-
-
-def require_owner(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(auth)]) -> None:
-    key = owner_key()
-    if len(key) < 32:
-        raise HTTPException(503, "El acceso de administración todavía no está configurado.")
-    supplied = credentials.credentials if credentials else ""
-    if not compare_digest(key.encode(), supplied.encode()):
-        raise HTTPException(401, "La clave de administración no es válida.", headers={"WWW-Authenticate": "Bearer"})
+def accepting_requests(connection: Connection) -> bool:
+    return get_booking_auth() is not None and active_owner(connection)
 
 
 def digest(code: UUID4) -> str:
@@ -127,9 +112,10 @@ def availability(day: date) -> dict:
     now = now_local()
     with db_engine().connect() as connection:
         blocked = blocked_hours(connection, day)
+        accepting = accepting_requests(connection)
     return {
         "blocked": [hour for hour in HOURS if hour in blocked or starts_at(day, hour) <= now],
-        "accepting_requests": len(owner_key()) >= 32,
+        "accepting_requests": accepting,
     }
 
 
@@ -142,7 +128,7 @@ def create_appointment(body: AppointmentInput) -> dict:
             existing = connection.execute(select(requests).where(requests.c.tracking_digest == tracking_digest)).first()
             if existing is not None:
                 return summary(existing, now)
-            if len(owner_key()) < 32:
+            if not accepting_requests(connection):
                 raise HTTPException(503, "Las solicitudes en línea todavía no están activas.")
             if starts_at(body.day, body.hours[0]) <= now:
                 raise HTTPException(409, "Elige un horario futuro.")
