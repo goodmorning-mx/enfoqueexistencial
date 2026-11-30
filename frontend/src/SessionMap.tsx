@@ -50,7 +50,7 @@ function includedArea() {
 export default function SessionMap({ point, price, onPoint, reducedMotion }: {
   point: Point;
   price: string;
-  onPoint: (point: Point) => void;
+  onPoint: (point: Point, label?: string) => void;
   reducedMotion: boolean;
 }) {
   const container = useRef<HTMLDivElement>(null);
@@ -151,8 +151,8 @@ export default function SessionMap({ point, price, onPoint, reducedMotion }: {
           mouseInteraction={false} intro={false} dpr={1} />}
       </div>
       <div className="map-top">
-        <AddressSearch onSelect={location => {
-          onPoint(location);
+        <AddressSearch onSelect={({ point: location, label }) => {
+          onPoint(location, label);
           map.current?.easeTo({ center: location, zoom: 15, duration: reducedMotion ? 0 : 450 });
           container.current?.focus({ preventScroll: true });
         }} />
