@@ -36,9 +36,13 @@ La persona puede escoger varias sesiones de una hora para una fecha en CDMX. Ent
 
 ### Activación del panel
 
-Configura `BOOKING_OWNER_KEY` como secreto de ejecución del backend de DEV en Coolify, con una clave generada al azar de 32 caracteres o más. Aplica la configuración al backend. No pongas el valor en Git ni en el frontend. En la página, abre «Mis Citas» → «Acceso de administración» e introduce esa clave para aprobar, rechazar o cancelar citas. Si falta la clave, el backend rechaza nuevas solicitudes en línea y el formulario conserva la opción de contactar por Instagram. El calendario de Google es independiente de esta agenda.
+El panel usa GM Auth 0.1.5 con el commit aprobado `138d66cb44a94781e0d38d8afd1be2dbf718c294`. Factory registra el módulo en modo `embedded` y configura `GM_AUTH_JWT_SECRET` como secreto estable de ejecución en el backend de DEV, con al menos 32 caracteres. El backend aplica la migración de GM Auth al iniciar.
 
-La migración es aditiva. Para revertir el código, abre un PR de reversión a DEV y conserva las tablas si ya hay solicitudes. El proceso de inicio actual aplica la migración al actualizar el backend.
+Después del despliegue, abre una terminal interactiva del backend de DEV y crea la única cuenta de administración con `python -m app.booking_admin create --email CORREO --name NOMBRE`. La terminal pide la contraseña dos veces sin mostrarla. Usa `python -m app.booking_admin set-password` para cambiarla. Mantén la contraseña y el secreto de firma en un gestor privado.
+
+En «Mis Citas» → «Acceso de administración», inicia sesión con el correo y la contraseña de la cuenta. A partir del alta se habilitan las nuevas solicitudes web. Hasta entonces las personas pueden seguir contactando por Instagram. El calendario de Google es independiente de la agenda web.
+
+La revisión Alembic `202611300002` añade las tablas de GM Auth. Para revertir el comportamiento, abre un PR a DEV que conserve la revisión, la dependencia y las tablas, y coordina la configuración de acceso que requiera el código restaurado.
 
 ## Dependencias y reversión
 

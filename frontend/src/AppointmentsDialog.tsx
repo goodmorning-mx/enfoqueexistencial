@@ -1,11 +1,14 @@
+import { createAuthClient, type AuthTokens } from '@goodmorning/gm-auth';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
-  appointmentDate, decideAppointment, listOwnerAppointments, lookupAppointments,
+  apiUrl, AppointmentRequestError, appointmentDate, decideAppointment, listOwnerAppointments, lookupAppointments,
   readTrackingCodes, rememberTrackingCode, statusLabels, trackingCodePattern,
   type Appointment, type AppointmentDecision, type OwnerAppointment, type TrackedAppointment,
 } from './appointments';
 import { dismissOnBackdrop } from './dialogBackdrop';
 import { hourLabel } from './pricing';
+
+const authClient = createAuthClient(apiUrl);
 
 function AppointmentHeading({ appointment }: { appointment: Appointment }) {
   return <>
@@ -16,67 +19,100 @@ function AppointmentHeading({ appointment }: { appointment: Appointment }) {
 }
 
 function OwnerPanel({ onScheduleChange }: { onScheduleChange: () => void }) {
-  const [key, setKey] = useState('');
-  const [sessionKey, setSessionKey] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [session, setSession] = useState<AuthTokens | null>(null);
   const [rows, setRows] = useState<OwnerAppointment[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [confirmation, setConfirmation] = useState<{ id: string; action: AppointmentDecision } | null>(null);
   const plans = { single: 'Sesión única', first: 'Primera valoración', monthly: 'Paquete de 4' };
 
-  async function refresh(ownerKey: string) {
+  function clearSession() {
+    setSession(null);
+    setRows([]);
+    setConfirmation(null);
+  }
+
+  function handleOwnerError(problem: unknown) {
+    if (problem instanceof AppointmentRequestError && (problem.status === 401 || problem.status === 403)) {
+      clearSession();
+      setError(problem.status === 401 ? 'La sesión venció. Vuelve a iniciar sesión.' : problem.message);
+      return;
+    }
+    setError(problem instanceof Error ? problem.message : 'No se pudo consultar la agenda.');
+  }
+
+  async function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     setBusy(true);
     setError('');
+    setPassword('');
     try {
-      setRows((await listOwnerAppointments(ownerKey)).appointments);
-      setSessionKey(ownerKey);
-      setKey('');
-    } catch (problem) {
-      setError(problem instanceof Error ? problem.message : 'No se pudo consultar la agenda.');
+      const tokens = await authClient.login(email.trim(), password);
+      try {
+        setRows((await listOwnerAppointments(tokens.access_token)).appointments);
+        setSession(tokens);
+      } catch (problem) {
+        void authClient.logout(tokens.refresh_token).catch(() => {});
+        handleOwnerError(problem);
+      }
+    } catch {
+      setError('No pudimos iniciar sesión. Revisa tu correo, tu contraseña y que el acceso esté habilitado.');
     } finally {
       setBusy(false);
     }
   }
 
-  async function apply(id: string, action: AppointmentDecision) {
+  async function refresh(token: string) {
+    setBusy(true);
+    setError('');
+    try {
+      setRows((await listOwnerAppointments(token)).appointments);
+    } catch (problem) {
+      handleOwnerError(problem);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function apply(id: string, action: AppointmentDecision, token: string) {
     setBusy(true);
     setConfirmation(null);
     setError('');
     try {
-      const updated = await decideAppointment(id, action, sessionKey);
+      const updated = await decideAppointment(id, action, token);
       setRows(current => current.flatMap(row => {
         if (row.id !== id) return [row];
         return updated.status === 'confirmed' ? [{ ...row, ...updated }] : [];
       }));
       onScheduleChange();
     } catch (problem) {
-      setError(problem instanceof Error ? problem.message : 'No se pudo actualizar la cita.');
+      handleOwnerError(problem);
     } finally {
       setBusy(false);
     }
   }
 
-  if (!sessionKey) return <form className="booking-form" onSubmit={event => {
-    event.preventDefault();
-    void refresh(key.trim());
-  }}>
+  if (!session) return <form className="booking-form" onSubmit={signIn}>
     <div className="appointment-field fields">
-      <label>Clave de administración<input type="password" autoComplete="off" required value={key} maxLength={256}
-        onChange={event => setKey(event.target.value)} /></label>
+      <label>Correo electrónico<input type="email" autoComplete="username" required value={email} maxLength={320}
+        onChange={event => setEmail(event.target.value)} /></label>
+      <label>Contraseña<input type="password" autoComplete="current-password" required value={password}
+        onChange={event => setPassword(event.target.value)} /></label>
     </div>
     {error && <p className="booking-help" role="alert">{error}</p>}
-    <button type="submit" className="book-appointment" disabled={busy}>{busy ? 'Consultando…' : 'Entrar a la agenda'}</button>
+    <button type="submit" className="book-appointment" disabled={busy}>{busy ? 'Iniciando sesión…' : 'Entrar a la agenda'}</button>
   </form>;
 
   return <div className="appointment-content">
     <div className="appointment-actions">
-      <button type="button" className="plain-button" disabled={busy} onClick={() => void refresh(sessionKey)}>Actualizar solicitudes</button>
+      <button type="button" className="plain-button" disabled={busy} onClick={() => void refresh(session.access_token)}>Actualizar solicitudes</button>
       <button type="button" className="plain-button" disabled={busy} onClick={() => {
-        setSessionKey('');
-        setRows([]);
+        void authClient.logout(session.refresh_token).catch(() => {});
+        clearSession();
         setError('');
-        setConfirmation(null);
-      }}>Cerrar acceso</button>
+      }}>Cerrar sesión</button>
     </div>
     {error && <p className="booking-help" role="alert">{error}</p>}
     {!rows.length && <p>No hay solicitudes pendientes ni citas próximas.</p>}
@@ -89,7 +125,7 @@ function OwnerPanel({ onScheduleChange }: { onScheduleChange: () => void }) {
           {confirmation?.id === row.id ? (
             <div className="appointment-actions">
               <button type="button" className="plain-button" disabled={busy}
-                onClick={() => void apply(row.id, confirmation.action)}>
+                onClick={() => void apply(row.id, confirmation.action, session.access_token)}>
                 {confirmation.action === 'cancel' ? 'Confirmar cancelación' : 'Confirmar rechazo'}
               </button>
               <button type="button" className="plain-button" onClick={() => setConfirmation(null)}>Volver</button>
@@ -97,7 +133,7 @@ function OwnerPanel({ onScheduleChange }: { onScheduleChange: () => void }) {
           ) : (
             <div className="appointment-actions">
               {row.status === 'pending' && <>
-                <button type="button" className="book-appointment" disabled={busy} onClick={() => void apply(row.id, 'approve')}>Aprobar</button>
+                <button type="button" className="book-appointment" disabled={busy} onClick={() => void apply(row.id, 'approve', session.access_token)}>Aprobar</button>
                 <button type="button" className="plain-button" disabled={busy} onClick={() => setConfirmation({ id: row.id, action: 'decline' })}>Rechazar</button>
               </>}
               {row.status === 'confirmed' && <button type="button" className="plain-button" disabled={busy}

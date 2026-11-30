@@ -1,6 +1,6 @@
 import type { Hour, PlaceType, Plan } from './pricing';
 
-const apiUrl = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000').replace(/\/$/, '');
+export const apiUrl = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000').replace(/\/$/, '');
 const storageKey = 'yoexisto-appointment-codes';
 export const trackingCodePattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 
@@ -21,18 +21,28 @@ export const statusLabels: Record<AppointmentStatus, string> = {
   expired: 'Vencida',
 };
 
+export class AppointmentRequestError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(apiUrl + '/appointments' + path, { cache: 'no-store', credentials: 'omit', ...options });
   const data = await response.json().catch(() => null);
   if (!response.ok || !data) {
-    throw new Error(typeof data?.detail === 'string' ? data.detail : 'No se pudo completar la consulta. Inténtalo de nuevo.');
+    const message = typeof data?.detail === 'string' ? data.detail : 'No se pudo completar la consulta. Inténtalo de nuevo.';
+    throw new AppointmentRequestError(message, response.status);
   }
   return data as T;
 }
 
-function post(body: unknown, key?: string): RequestInit {
+function post(body: unknown, token?: string): RequestInit {
   const headers = new Headers({ 'Content-Type': 'application/json' });
-  if (key) headers.set('Authorization', 'Bearer ' + key);
+  if (token) headers.set('Authorization', 'Bearer ' + token);
   return { method: 'POST', body: JSON.stringify(body), headers };
 }
 
@@ -53,10 +63,10 @@ export async function lookupAppointments(codes: string[]) {
   });
 }
 
-export const listOwnerAppointments = (key: string) =>
-  request<{ appointments: OwnerAppointment[] }>('/owner', { headers: { Authorization: 'Bearer ' + key } });
-export const decideAppointment = (id: string, action: AppointmentDecision, key: string) =>
-  request<Appointment>('/owner/' + encodeURIComponent(id), post({ action }, key));
+export const listOwnerAppointments = (token: string) =>
+  request<{ appointments: OwnerAppointment[] }>('/owner', { headers: { Authorization: 'Bearer ' + token } });
+export const decideAppointment = (id: string, action: AppointmentDecision, token: string) =>
+  request<Appointment>('/owner/' + encodeURIComponent(id), post({ action }, token));
 
 export function readTrackingCodes(): string[] {
   try {
