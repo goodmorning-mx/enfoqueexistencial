@@ -7,6 +7,7 @@ const instagramChat = 'https://ig.me/m/yoexistocdmx';
 const instagramProfile = 'https://www.instagram.com/yoexistocdmx/';
 const dateFormat = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', timeZone: 'UTC' });
 const nonBlank = '.*\\S.*';
+const paymentMethods = ['Efectivo', 'Transferencia bancaria'] as const;
 
 export type BookingDetails = {
   place: string;
@@ -24,6 +25,7 @@ export default function BookingDialog({ details, onClose }: { details: BookingDe
   const pinLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(coordinates)}`;
   const [name, setName] = useState('');
   const [place, setPlace] = useState(details.place || `Pin en el mapa (${coordinates})`);
+  const [paymentMethod, setPaymentMethod] = useState<(typeof paymentMethods)[number] | ''>('');
   const [lookingUpPlace, setLookingUpPlace] = useState(!details.place);
   const editedPlace = useRef(false);
   const [copyState, setCopyState] = useState<'idle' | 'copying' | 'manual'>('idle');
@@ -42,6 +44,7 @@ export default function BookingDialog({ details, onClose }: { details: BookingDe
     `🤝 Modalidad: ${details.modality}`,
     `💬 Tipo de sesión: ${details.session}`,
     `💰 Cotización estimada: ${details.estimate}`,
+    `💳 Forma de pago: ${paymentMethod || '[elige una opción]'}`,
     '',
     '¿Me confirmas si está disponible? ✨',
   ].join('\n');
@@ -77,7 +80,7 @@ export default function BookingDialog({ details, onClose }: { details: BookingDe
 
   async function openInstagram(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (copying || lookingUpPlace) return;
+    if (copying || lookingUpPlace || !paymentMethod) return;
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
     const destination = submitter?.id === 'booking-web' ? instagramProfile : instagramChat;
     setCopyState('copying');
@@ -114,6 +117,21 @@ export default function BookingDialog({ details, onClose }: { details: BookingDe
             }} /></label>
         </div>
         {lookingUpPlace && <p className="booking-help" role="status">Buscando una dirección cerca del pin…</p>}
+        <fieldset className="booking-payment" disabled={copying}>
+          <legend>Forma de pago</legend>
+          <div className="booking-payment-options">
+            {paymentMethods.map(method => (
+              <label key={method}>
+                <input type="radio" name="payment-method" value={method} required checked={paymentMethod === method}
+                  onChange={() => {
+                    setPaymentMethod(method);
+                    setCopyState('idle');
+                  }} />
+                <span>{method}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <label className="booking-preview">Mensaje para Instagram
           <textarea ref={preview} value={message} rows={7} readOnly />
         </label>

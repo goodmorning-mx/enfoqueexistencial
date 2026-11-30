@@ -20,9 +20,11 @@ Los ajustes se editan en `frontend/src/pricing.ts`. El traslado es una aproximac
 
 ## Espacios libres
 
-`frontend/public/availability.json` se publica como dato público y admite un arreglo `openSlots` con fechas en formato `AAAA-MM-DDTHH:00`, en hora de CDMX. Publicar solo horas que el operador confirmó libres; retirar una hora cuando deje de estar disponible. Este archivo se mantiene manualmente para el beneficio de última hora. El cotizador omite el beneficio si el archivo no está disponible o no lista la fecha y hora exactas. El pago se puede realizar en efectivo o mediante transferencia bancaria. El archivo no lleva datos de consultantes.
+`frontend/public/availability.json` se publica como dato público y admite un arreglo `openSlots` con fechas en formato `AAAA-MM-DDTHH:00`, en hora de CDMX. Publicar solo horas que el operador confirmó libres; retirar una hora cuando deje de estar disponible. Este archivo se mantiene manualmente para el beneficio de última hora. El cotizador omite el beneficio si el archivo no está disponible o no lista la fecha y hora exactas. El archivo no lleva datos de consultantes.
 
 «Agendar cita» abre una tarjeta para revisar el lugar, la fecha, la hora, la modalidad, el tipo de sesión y el precio estimado, e ingresar el nombre. La tarjeta usa el resultado elegido en el buscador o busca una dirección cercana al pin en Photon al abrirse. Para esa consulta envía solo las coordenadas del pin. Si no encuentra una dirección, deja las coordenadas en el campo editable. El mensaje incluye un enlace al punto cotizado. Se prepara en el navegador y el botón de Instagram lo copia al portapapeles y abre el chat de @yoexistoCDMX para que la persona lo pegue y lo envíe como solicitud de disponibilidad.
+
+La persona elige efectivo o transferencia bancaria en la tarjeta. El mensaje incluye la opción elegida. El pago se realiza en persona al iniciar la sesión, en el punto de encuentro.
 
 ## Dependencias y reversión
 
