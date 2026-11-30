@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
+import BookingDialog, { type BookingDetails } from './BookingDialog';
 import { dismissOnBackdrop } from './dialogBackdrop';
 import SessionMap from './SessionMap';
 import {
-  BASE, DISCOUNTS, HOURS, INCLUDED_RADIUS, LAST_MINUTE_DISCOUNT, MINIMUM, ORIGIN,
+  BASE, DISCOUNTS, HOURS, INCLUDED_RADIUS, LAST_MINUTE_DISCOUNT, MINIMUM, ORIGIN, PACKAGE_SIZE,
   hourLabel, localToday, minutesUntil, money, quoteSession, slotKey,
   type Hour, type PlaceType, type Plan, type Point,
 } from './pricing';
 
-const bookingPage = 'https://calendar.app.google/hfG1AN1KY7jpz1Qe7';
+const modalities = { inside: 'Establecimiento', outside: 'Al aire libre' } satisfies Record<PlaceType, string>;
+const plans = { single: 'Sesión única', first: 'Primera valoración', monthly: 'Paquete de 4' } satisfies Record<Plan, string>;
 
 const dateForNextWindow = (now: Date) => {
   const today = localToday(now);
@@ -20,9 +22,10 @@ export default function QuotePanel({ reducedMotion }: { reducedMotion: boolean }
   const [now, setNow] = useState(() => new Date());
   const [date, setDate] = useState(() => dateForNextWindow(now));
   const [chosenHour, setChosenHour] = useState<Hour>(() => firstHour(date, now) ?? HOURS[0]);
-  const [point, setPoint] = useState<Point>(ORIGIN);
+  const [location, setLocation] = useState<{ point: Point; label: string }>({ point: ORIGIN, label: '' });
   const [placeType, setPlaceType] = useState<PlaceType>('inside');
   const [plan, setPlan] = useState<Plan>('single');
+  const [booking, setBooking] = useState<BookingDetails | null>(null);
   const [openSlots, setOpenSlots] = useState<ReadonlySet<string>>(new Set());
   const tariff = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -53,7 +56,21 @@ export default function QuotePanel({ reducedMotion }: { reducedMotion: boolean }
   const hour = minutesUntil(selectedDate, chosenHour, now) > 0 ? chosenHour : firstHour(selectedDate, now);
   const minutes = hour === null ? NaN : minutesUntil(selectedDate, hour, now);
   const lastMinute = hour !== null && minutes > 0 && minutes <= 24 * 60 && openSlots.has(slotKey(selectedDate, hour));
-  const quote = hour === null ? null : quoteSession({ point, hour, placeType, plan, lastMinute });
+  const quote = hour === null ? null : quoteSession({ point: location.point, hour, placeType, plan, lastMinute });
+
+  function showBooking() {
+    if (hour === null || !quote) return;
+    setBooking({
+      place: location.label,
+      date: selectedDate,
+      time: hourLabel(hour),
+      modality: modalities[placeType],
+      session: plans[plan],
+      estimate: plan === 'monthly'
+        ? `${money(quote.total)} MXN por ${PACKAGE_SIZE} sesiones (${money(quote.perSession)} MXN por sesión en promedio)`
+        : `${money(quote.total)} MXN por sesión`,
+    });
+  }
 
   return (
     <section className="quote-pane pane" aria-labelledby="quote-title">
@@ -61,8 +78,8 @@ export default function QuotePanel({ reducedMotion }: { reducedMotion: boolean }
         <div><p className="kicker"><span className="signal-dot" /> COTIZADOR</p><h2 id="quote-title">Tu vida, <span className="quote-highlight">tu escenario.</span></h2></div>
         <p>Busca un lugar o mueve el pin.<br />Elige fecha, hora y modalidad.</p>
       </div>
-      <SessionMap point={point} price={quote ? money(quote.perSession) + ' / h' : 'Elige un horario'}
-        onPoint={setPoint} reducedMotion={reducedMotion} />
+      <SessionMap point={location.point} price={quote ? money(quote.perSession) + ' / h' : 'Elige un horario'}
+        onPoint={(point, label = '') => setLocation({ point, label })} reducedMotion={reducedMotion} />
 
       <div className="quote-config">
         <div className="fields">
@@ -74,11 +91,11 @@ export default function QuotePanel({ reducedMotion }: { reducedMotion: boolean }
             {HOURS.map(item => <option key={item} value={item} disabled={minutesUntil(selectedDate, item, now) <= 0}>{hourLabel(item)}</option>)}
           </select></label>
           <label>Modalidad<select value={placeType} onChange={event => setPlaceType(event.target.value as PlaceType)}>
-            <option value="inside">Establecimiento</option>
-            <option value="outside">Al aire libre</option>
+            <option value="inside">{modalities.inside}</option>
+            <option value="outside">{modalities.outside}</option>
           </select></label>
           <label>Tipo de sesión<select value={plan} onChange={event => setPlan(event.target.value as Plan)}>
-            <option value="single">Sesión única</option><option value="first">Primera valoración</option><option value="monthly">Paquete de 4</option>
+            <option value="single">{plans.single}</option><option value="first">{plans.first}</option><option value="monthly">{plans.monthly}</option>
           </select></label>
         </div>
         <div className="quote-summary">
@@ -91,14 +108,14 @@ export default function QuotePanel({ reducedMotion }: { reducedMotion: boolean }
               Ver desglose <span aria-hidden="true">↗</span>
             </button>
           </div>
-          <a className="book-appointment" href={bookingPage} target="_blank" rel="noreferrer">
+          <button className="book-appointment" type="button" aria-haspopup="dialog" disabled={!quote} onClick={showBooking}>
             Agendar cita <span aria-hidden="true">↗</span>
-            <span className="sr-only"> en Google Calendar (abre en otra pestaña)</span>
-          </a>
+          </button>
         </div>
         <p className="quote-note">{hour === null ? 'Elige otra fecha para cotizar.' : lastMinute && quote && quote.discount > DISCOUNTS[plan] ? 'Incluye beneficio de última hora. Cotización sin reserva.' : 'Estimación en hora de CDMX. Confirma disponibilidad al agendar.'}</p>
       </div>
 
+      {booking && <BookingDialog details={booking} onClose={() => setBooking(null)} />}
       <dialog {...dismissOnBackdrop} ref={tariff} className="modal tariff-modal" aria-labelledby="tariff-title">
         <form method="dialog"><button className="icon-button modal-close" aria-label="Cerrar desglose">×</button></form>
         <p className="kicker">TU COTIZACIÓN</p>
@@ -114,7 +131,7 @@ export default function QuotePanel({ reducedMotion }: { reducedMotion: boolean }
         </dl>}
         <p>El traslado está incluido hasta {INCLUDED_RADIUS} km en línea recta desde la esquina de Av. Chapultepec y Av. Cuauhtémoc. Fuera de ese radio, se estiman $22 MXN por km adicional.</p>
         <p>La primera valoración reduce hasta {money(DISCOUNTS.first)}. El paquete reduce {money(DISCOUNTS.monthly)} por sesión. Las horas confirmadas como libres en las próximas 24 horas reciben hasta {money(LAST_MINUTE_DISCOUNT)} adicionales de descuento en esa sesión. La tarifa de sesión tiene un mínimo de {money(MINIMUM)} MXN.</p>
-        <p>Las sesiones duran una hora. Puedes cotizar a las {HOURS.map(hourLabel).join(', ')}. Los espacios libres se confirman en Google Calendar. Puedes pagar en efectivo o mediante transferencia bancaria.</p>
+        <p>Las sesiones duran una hora. Puedes cotizar a las {HOURS.map(hourLabel).join(', ')}. Confirma disponibilidad por Instagram. Puedes pagar en efectivo o mediante transferencia bancaria.</p>
       </dialog>
     </section>
   );

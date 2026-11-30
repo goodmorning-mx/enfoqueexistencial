@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { Point } from './pricing';
 import { searchPlaces, type PlaceMatch } from './mapSearch';
 
 const messages = {
@@ -11,7 +10,7 @@ const messages = {
   selected: 'Pin actualizado.',
 };
 
-export default function AddressSearch({ onSelect }: { onSelect: (point: Point) => void }) {
+export default function AddressSearch({ onSelect }: { onSelect: (place: PlaceMatch) => void }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<PlaceMatch[]>([]);
   const [status, setStatus] = useState<keyof typeof messages>('idle');
@@ -79,7 +78,7 @@ export default function AddressSearch({ onSelect }: { onSelect: (point: Point) =
           {results.map(result => (
             <li key={`${result.label}:${result.point.join(',')}`}>
               <button type="button" onClick={() => {
-                onSelect(result.point);
+                onSelect(result);
                 setQuery('');
                 setResults([]);
                 setStatus('selected');
