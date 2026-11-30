@@ -3,6 +3,8 @@ import { dismissOnBackdrop } from './dialogBackdrop';
 import FlyingPosters from './effects/FlyingPosters.jsx';
 import Particles from './effects/Particles.jsx';
 import QuotePanel from './QuotePanel';
+import AppointmentsDialog from './AppointmentsDialog';
+import type { TrackedAppointment } from './appointments';
 import { enablePullToRefresh } from './pullToRefresh';
 
 const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
@@ -29,6 +31,9 @@ function useReducedMotion() {
 
 export default function App() {
   const [panel, setPanel] = useState<'home' | 'quote'>('home');
+  const [appointmentsOpen, setAppointmentsOpen] = useState(false);
+  const [recentAppointment, setRecentAppointment] = useState<TrackedAppointment | null>(null);
+  const [scheduleRevision, setScheduleRevision] = useState(0);
   const [question, setQuestion] = useState(0);
   const [photo, setPhoto] = useState(0);
   const [webgl, setWebgl] = useState(false);
@@ -49,6 +54,10 @@ export default function App() {
   const showPhoto = (index: number) => {
     setPhoto(index);
     gallery.current?.showModal();
+  };
+  const openAppointments = (recent: TrackedAppointment | null) => {
+    setRecentAppointment(recent);
+    setAppointmentsOpen(true);
   };
 
   return (
@@ -81,7 +90,11 @@ export default function App() {
             />
           </svg> yo<span className="brand-existo">existo</span><span className="brand-city">CDMX</span>
         </button>
-        <button className="plain-button" type="button" onClick={() => about.current?.showModal()}>Cómo funciona <span aria-hidden="true">↗</span></button>
+        <div className="header-actions">
+          <button className="plain-button desktop-appointments" type="button" aria-haspopup="dialog"
+            onClick={() => openAppointments(null)}>Mis Citas</button>
+          <button className="plain-button" type="button" onClick={() => about.current?.showModal()}>Cómo funciona <span aria-hidden="true">↗</span></button>
+        </div>
       </header>
 
       <main className="workspace" data-panel={panel}>
@@ -112,7 +125,7 @@ export default function App() {
           </div>
         </section>
 
-        <QuotePanel reducedMotion={reducedMotion} />
+        <QuotePanel reducedMotion={reducedMotion} scheduleRevision={scheduleRevision} onRequested={openAppointments} />
       </main>
 
       <footer className="site-footer">
@@ -120,6 +133,7 @@ export default function App() {
         <nav aria-label="Secciones en móvil" className="mobile-nav">
           <button type="button" aria-pressed={panel === 'home'} onClick={() => setPanel('home')}>Inicio</button>
           <button type="button" aria-pressed={panel === 'quote'} onClick={() => setPanel('quote')}>Cotizar <span aria-hidden="true">↗</span></button>
+          <button type="button" aria-haspopup="dialog" onClick={() => openAppointments(null)}>Mis Citas</button>
         </nav>
         <a
           className="footer-instagram"
@@ -131,6 +145,9 @@ export default function App() {
           @yoexistoCDMX
         </a>
       </footer>
+
+      {appointmentsOpen && <AppointmentsDialog recent={recentAppointment} onClose={() => setAppointmentsOpen(false)}
+        onScheduleChange={() => setScheduleRevision(revision => revision + 1)} />}
 
       <dialog {...dismissOnBackdrop} ref={about} className="modal" aria-labelledby="about-title">
         <form method="dialog"><button className="icon-button modal-close" aria-label="Cerrar">×</button></form>

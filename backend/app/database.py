@@ -7,7 +7,7 @@ from app.config import get_settings
 def create_database_engine() -> Engine:
     """Create a PostgreSQL engine without defining product-specific tables."""
 
-    return create_engine(get_settings().database_url, pool_pre_ping=True)
+    return create_engine(get_settings().database_url, pool_pre_ping=True, hide_parameters=True)
 
 
 def check_database_connection(engine: Engine | None = None) -> bool:

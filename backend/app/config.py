@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     app_env: str = Field(default="local", alias="APP_ENV")
     source_commit: str = Field(default="unknown", alias="SOURCE_COMMIT")
     cors_origins: str = Field(default="http://localhost:5173", alias="CORS_ORIGINS")
+    booking_owner_key: SecretStr | None = Field(default=None, alias="BOOKING_OWNER_KEY")
     database_url: str = Field(
         default="postgresql+psycopg://goodmorning:goodmorning_local_password@localhost:5432/goodmorning_mvp",
         alias="DATABASE_URL",

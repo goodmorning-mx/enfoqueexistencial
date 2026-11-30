@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import BookingDialog, { type BookingDetails } from './BookingDialog';
+import { getAvailability, type Availability, type TrackedAppointment } from './appointments';
 import { dismissOnBackdrop } from './dialogBackdrop';
 import SessionMap from './SessionMap';
 import {
@@ -16,19 +17,23 @@ const dateForNextWindow = (now: Date) => {
   const today = localToday(now);
   return minutesUntil(today, HOURS[HOURS.length - 1], now) > 0 ? today : localToday(new Date(now.getTime() + 86_400_000));
 };
-const firstHour = (date: string, now: Date): Hour | null =>
-  HOURS.find(hour => minutesUntil(date, hour, now) > 0) ?? null;
-
-export default function QuotePanel({ reducedMotion }: { reducedMotion: boolean }) {
+export default function QuotePanel({ reducedMotion, scheduleRevision, onRequested }: {
+  reducedMotion: boolean;
+  scheduleRevision: number;
+  onRequested: (appointment: TrackedAppointment) => void;
+}) {
   const [now, setNow] = useState(() => new Date());
   const [date, setDate] = useState(() => dateForNextWindow(now));
-  const [chosenHour, setChosenHour] = useState<Hour>(() => firstHour(date, now) ?? HOURS[0]);
+  const [selection, setSelection] = useState<{ day: string; hours: Hour[] } | null>(null);
+  const [availability, setAvailability] = useState<{ day: string; data: Availability | null } | null>(null);
+  const [retry, setRetry] = useState(0);
   const [location, setLocation] = useState<{ point: Point; label: string }>({ point: ORIGIN, label: originLabel });
   const [placeType, setPlaceType] = useState<PlaceType>('inside');
   const [plan, setPlan] = useState<Plan>('single');
   const [booking, setBooking] = useState<BookingDetails | null>(null);
   const [openSlots, setOpenSlots] = useState<ReadonlySet<string>>(new Set());
   const tariff = useRef<HTMLDialogElement>(null);
+  const times = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const abort = new AbortController();
     const refresh = async () => {
@@ -54,23 +59,68 @@ export default function QuotePanel({ reducedMotion }: { reducedMotion: boolean }
 
   const today = localToday(now);
   const selectedDate = date < today ? dateForNextWindow(now) : date;
-  const hour = minutesUntil(selectedDate, chosenHour, now) > 0 ? chosenHour : firstHour(selectedDate, now);
-  const minutes = hour === null ? NaN : minutesUntil(selectedDate, hour, now);
-  const lastMinute = hour !== null && minutes > 0 && minutes <= 24 * 60 && openSlots.has(slotKey(selectedDate, hour));
-  const quote = hour === null ? null : quoteSession({ point: location.point, hour, placeType, plan, lastMinute });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let running = false;
+    async function refresh() {
+      if (running) return;
+      running = true;
+      try {
+        const data = await getAvailability(selectedDate, controller.signal);
+        if (!controller.signal.aborted) setAvailability({ day: selectedDate, data });
+      } catch {
+        if (!controller.signal.aborted) setAvailability({ day: selectedDate, data: null });
+      } finally {
+        running = false;
+      }
+    }
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 30_000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [selectedDate, scheduleRevision, retry]);
+
+  const dayAvailability = availability?.day === selectedDate ? availability : null;
+  const availableHours = dayAvailability?.data ? HOURS.filter(hour =>
+    minutesUntil(selectedDate, hour, now) > 0 && !dayAvailability.data?.blocked.includes(hour)) : [];
+  const hours = selection?.day === selectedDate
+    ? selection.hours.filter(hour => availableHours.includes(hour))
+    : availableHours.slice(0, 1);
+  const quotes = hours.map((hour, index) => quoteSession({
+    point: location.point, hour, placeType, plan: plan === 'first' && index > 0 ? 'single' : plan,
+    lastMinute: index === 0 && minutesUntil(selectedDate, hour, now) <= 24 * 60 && openSlots.has(slotKey(selectedDate, hour)),
+  }));
+  const quote = quotes[0];
+  const sessionCount = plan === 'monthly' ? PACKAGE_SIZE : hours.length;
+  const remaining = sessionCount - hours.length;
+  const subtotal = quotes.reduce((sum, item) => sum + item.firstSession, 0);
+  const total = subtotal + remaining * (quote?.regularSession ?? 0);
+  const perSession = sessionCount ? total / sessionCount : 0;
+  const displayTotal = sessionCount > 1 ? money(total) : money(perSession);
+
+  function toggleHour(hour: Hour) {
+    const next = hours.includes(hour) ? hours.filter(item => item !== hour) : [...hours, hour].sort((a, b) => a - b);
+    setSelection({ day: selectedDate, hours: next });
+  }
 
   function showBooking() {
-    if (hour === null || !quote) return;
+    if (!quote || !dayAvailability?.data) return;
     setBooking({
       place: location.label,
       point: location.point,
       date: selectedDate,
-      time: hourLabel(hour),
+      hours,
       modality: modalities[placeType],
+      placeType,
+      plan,
+      acceptingRequests: dayAvailability.data.accepting_requests,
       session: plans[plan],
-      estimate: plan === 'monthly'
-        ? `${money(quote.total)} MXN por ${PACKAGE_SIZE} sesiones (${money(quote.perSession)} MXN por sesión en promedio)`
-        : `${money(quote.total)} MXN por sesión`,
+      estimate: sessionCount > 1 ? `${money(total)} MXN por ${sessionCount} sesiones` : `${money(total)} MXN por sesión`,
     });
   }
 
@@ -80,7 +130,7 @@ export default function QuotePanel({ reducedMotion }: { reducedMotion: boolean }
         <div><p className="kicker"><span className="signal-dot" /> COTIZADOR</p><h2 id="quote-title">Tu vida, <span className="quote-highlight">tu escenario.</span></h2></div>
         <p>Busca un lugar o mueve el pin.<br />Elige fecha, hora y modalidad.</p>
       </div>
-      <SessionMap point={location.point} price={quote ? money(quote.perSession) + ' / h' : 'Elige un horario'}
+      <SessionMap point={location.point} price={quote ? money(perSession) + ' / h' : 'Elige un horario'}
         onPoint={(point, label) => setLocation(current => {
           const samePoint = current.point[0] === point[0] && current.point[1] === point[1];
           if (!label && samePoint) return current;
@@ -93,10 +143,12 @@ export default function QuotePanel({ reducedMotion }: { reducedMotion: boolean }
           <label>Fecha<input type="date" min={today} value={selectedDate} onChange={event => {
             if (event.target.value && event.target.value >= today) setDate(event.target.value);
           }} /></label>
-          <label>Hora<select value={hour ?? ''} onChange={event => setChosenHour(Number(event.target.value) as Hour)}>
-            {hour === null && <option value="">Sin horarios</option>}
-            {HOURS.map(item => <option key={item} value={item} disabled={minutesUntil(selectedDate, item, now) <= 0}>{hourLabel(item)}</option>)}
-          </select></label>
+          <div className="quote-hours-field">
+            <span id="quote-hours-label">Horario</span>
+            <button type="button" aria-haspopup="dialog" aria-labelledby="quote-hours-label quote-hours-selection" onClick={() => times.current?.showModal()}>
+              <span id="quote-hours-selection">{hours.length > 1 ? `${hours.length} horas elegidas` : hours.length ? hourLabel(hours[0]) : 'Elegir horas'}</span>
+            </button>
+          </div>
           <label>Modalidad<select value={placeType} onChange={event => setPlaceType(event.target.value as PlaceType)}>
             <option value="inside">{modalities.inside}</option>
             <option value="outside">{modalities.outside}</option>
@@ -108,8 +160,8 @@ export default function QuotePanel({ reducedMotion }: { reducedMotion: boolean }
         <div className="quote-summary">
           <div className="quote-total">
             <div className="amount">
-              <span className="price" aria-live="polite">{quote ? money(quote.perSession) : '—'}</span>
-              <span>MXN / {plan === 'monthly' ? 'sesión · promedio' : 'hora'}{quote && plan === 'monthly' && <><br />{money(quote.total)} por 4 sesiones</>}</span>
+              <span className="price" aria-live="polite">{quote ? displayTotal : '—'}</span>
+              <span>MXN {sessionCount > 1 ? `· ${sessionCount} sesiones` : '/ hora'}</span>
             </div>
             <button type="button" className="plain-button breakdown-toggle" onClick={() => tariff.current?.showModal()}>
               Ver desglose <span aria-hidden="true">↗</span>
@@ -119,10 +171,33 @@ export default function QuotePanel({ reducedMotion }: { reducedMotion: boolean }
             Agendar cita <span aria-hidden="true">↗</span>
           </button>
         </div>
-        <p className="quote-note">{hour === null ? 'Elige otra fecha para cotizar.' : lastMinute && quote && quote.discount > DISCOUNTS[plan] ? 'Incluye beneficio de última hora. Cotización sin reserva.' : 'Estimación en hora de CDMX. Confirma disponibilidad al agendar.'}</p>
+        <p className="quote-note">{!dayAvailability ? 'Consultando disponibilidad…' : !dayAvailability.data
+          ? 'No pudimos consultar los horarios. Abre Horario para reintentar.' : !quote
+            ? 'Elige un horario disponible o cambia la fecha.' : 'Hora de CDMX. Cada sesión deja una hora de descanso.'}</p>
       </div>
 
-      {booking && <BookingDialog details={booking} onClose={() => setBooking(null)} />}
+      <dialog {...dismissOnBackdrop} ref={times} className="modal booking-modal" aria-labelledby="times-title">
+        <form method="dialog"><button className="icon-button modal-close" aria-label="Cerrar horarios">×</button></form>
+        <h2 id="times-title">Elige tus horarios</h2>
+        <p>Selecciona una o varias sesiones de una hora. Deja una hora libre entre cada sesión.</p>
+        <div className="schedule-options" aria-label="Horarios en Ciudad de México">
+          {HOURS.map(hour => {
+            const selected = hours.includes(hour);
+            const unavailable = !availableHours.includes(hour);
+            const needsBreak = !selected && hours.some(item => Math.abs(hour - item) === 1);
+            return <button key={hour} type="button" aria-pressed={selected} disabled={unavailable || needsBreak} onClick={() => toggleHour(hour)}>
+              {hourLabel(hour)}<small>{unavailable ? 'No disponible' : needsBreak ? 'Descanso' : selected ? 'Elegido' : 'Disponible'}</small>
+            </button>;
+          })}
+        </div>
+        {!dayAvailability?.data && <button type="button" className="plain-button" onClick={() => setRetry(value => value + 1)}>Actualizar horarios</button>}
+        <form method="dialog" className="appointment-actions"><button className="book-appointment">Listo</button></form>
+      </dialog>
+
+      {booking && <BookingDialog details={booking} onClose={() => setBooking(null)} onRequested={appointment => {
+        setBooking(null);
+        onRequested(appointment);
+      }} onConflict={() => setRetry(value => value + 1)} />}
       <dialog {...dismissOnBackdrop} ref={tariff} className="modal tariff-modal" aria-labelledby="tariff-title">
         <form method="dialog"><button className="icon-button modal-close" aria-label="Cerrar desglose">×</button></form>
         <p className="kicker">TU COTIZACIÓN</p>
@@ -130,15 +205,16 @@ export default function QuotePanel({ reducedMotion }: { reducedMotion: boolean }
         {quote && <dl className="rates">
           <div><dt>Tarifa base por hora</dt><dd>{money(BASE)}</dd></div>
           <div><dt>Traslado · {quote.distance.toFixed(1)} km</dt><dd>+{money(quote.travel)}</dd></div>
-          <div><dt>Ajuste por horario</dt><dd>+{money(quote.hour)}</dd></div>
+          {hours.length === 1 && <div><dt>Ajuste por horario</dt><dd>+{money(quote.hour)}</dd></div>}
           <div><dt>Ajuste por modalidad</dt><dd>+{money(quote.place)}</dd></div>
-          <div><dt>{plan === 'monthly' ? 'Descuentos en la primera de las 4 sesiones' : 'Descuentos aplicados'}</dt><dd>−{money(quote.discount)}</dd></div>
-          {plan === 'monthly' && <div><dt>Descuento en cada sesión restante</dt><dd>−{money(DISCOUNTS.monthly)}</dd></div>}
-          <div className="rates-total"><dt>{plan === 'monthly' ? 'Total por 4 sesiones' : 'Total por hora'}</dt><dd>{money(quote.total)} MXN</dd></div>
+          {hours.length === 1 && <div><dt>Descuentos de la primera sesión</dt><dd>−{money(quote.discount)}</dd></div>}
+          {hours.map((hour, index) => <div key={hour}><dt>Sesión a las {hourLabel(hour)}</dt><dd>{money(quotes[index].firstSession)}</dd></div>)}
+          {remaining > 0 && <div><dt>{remaining} por acordar · estimación</dt><dd>{money(remaining * quote.regularSession)}</dd></div>}
+          <div className="rates-total"><dt>{sessionCount > 1 ? `Total por ${sessionCount} sesiones` : 'Total por hora'}</dt><dd>{money(total)} MXN</dd></div>
         </dl>}
         <p>El traslado está incluido hasta {INCLUDED_RADIUS} km en línea recta desde la esquina de Av. Chapultepec y Av. Cuauhtémoc. Fuera de ese radio, se estiman $22 MXN por km adicional.</p>
         <p>La primera valoración reduce hasta {money(DISCOUNTS.first)}. El paquete reduce {money(DISCOUNTS.monthly)} por sesión. Las horas confirmadas como libres en las próximas 24 horas reciben hasta {money(LAST_MINUTE_DISCOUNT)} adicionales de descuento en esa sesión. La tarifa de sesión tiene un mínimo de {money(MINIMUM)} MXN.</p>
-        <p>Las sesiones duran una hora. Puedes cotizar a las {HOURS.map(hourLabel).join(', ')}. Confirma disponibilidad por Instagram.</p>
+        <p>Las sesiones comienzan cada hora de 3:00 a 9:00 p. m. La aprobación protege la sesión y la hora siguiente.</p>
         <p>El pago se realiza en persona al iniciar la sesión, en el punto de encuentro. Puedes pagar en efectivo o por transferencia bancaria.</p>
       </dialog>
     </section>

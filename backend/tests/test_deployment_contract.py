@@ -101,8 +101,8 @@ def test_alembic_infrastructure_and_safe_database_url_handling() -> None:
     assert 'command.upgrade(alembic_config(connection), "head")' in migration_runner
     versions = list((ROOT / "backend/alembic/versions").glob("*.py"))
     assert versions
-    combined = "\n".join(path.read_text(encoding="utf-8") for path in versions)
-    assert "create_table" not in combined
+    initial = read("backend/alembic/versions/202607150001_initial_migration_infrastructure.py")
+    assert "create_table" not in initial
 
 
 def test_template_reports_github_product_events_with_repository_oidc() -> None:
