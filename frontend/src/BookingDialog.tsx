@@ -8,6 +8,9 @@ const instagramProfile = 'https://www.instagram.com/yoexistocdmx/';
 const dateFormat = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', timeZone: 'UTC' });
 const nonBlank = '.*\\S.*';
 const paymentMethods = ['Efectivo', 'Transferencia bancaria'] as const;
+const urgencyLevels = [0, 1, 2, 3, 4, 5] as const;
+type UrgencyLevel = (typeof urgencyLevels)[number];
+const urgencyLabels: Partial<Record<UrgencyLevel, string>> = { 0: 'Menos urgente', 5: 'Desesperación' };
 
 export type BookingDetails = {
   place: string;
@@ -26,13 +29,16 @@ export default function BookingDialog({ details, onClose }: { details: BookingDe
   const [name, setName] = useState('');
   const [place, setPlace] = useState(details.place || `Pin en el mapa (${coordinates})`);
   const [paymentMethod, setPaymentMethod] = useState<(typeof paymentMethods)[number] | ''>('');
+  const [urgency, setUrgency] = useState<UrgencyLevel | null>(null);
   const [lookingUpPlace, setLookingUpPlace] = useState(!details.place);
   const editedPlace = useRef(false);
   const [copyState, setCopyState] = useState<'idle' | 'copying' | 'manual'>('idle');
   const dialog = useRef<HTMLDialogElement>(null);
   const preview = useRef<HTMLTextAreaElement>(null);
+  const firstUrgency = useRef<HTMLInputElement>(null);
   const copying = copyState === 'copying';
   const formattedDate = dateFormat.format(new Date(`${details.date}T12:00:00Z`));
+  const urgencyLabel = urgency === null ? '' : urgencyLabels[urgency];
   const message = [
     'Hola, Jofer 👋 Coticé una sesión con yoexistoCDMX y quisiera confirmar disponibilidad.',
     '',
@@ -45,6 +51,7 @@ export default function BookingDialog({ details, onClose }: { details: BookingDe
     `💬 Tipo de sesión: ${details.session}`,
     `💰 Cotización estimada: ${details.estimate}`,
     `💳 Forma de pago: ${paymentMethod || '[elige una opción]'}`,
+    ...(urgency === null ? [] : [`⏱️ Urgencia: ${urgency}/5${urgencyLabel ? ` · ${urgencyLabel}` : ''}`]),
     '',
     '¿Me confirmas si está disponible? ✨',
   ].join('\n');
@@ -131,6 +138,31 @@ export default function BookingDialog({ details, onClose }: { details: BookingDe
               </label>
             ))}
           </div>
+        </fieldset>
+        <fieldset className="booking-urgency" disabled={copying}>
+          <legend>Urgencia (opcional)</legend>
+          <div className="booking-urgency-options">
+            {urgencyLevels.map(level => (
+              <label key={level}>
+                <input type="radio" name="urgency" value={level} checked={urgency === level}
+                  ref={level === 0 ? firstUrgency : undefined}
+                  aria-label={urgencyLabels[level] ? `${level} de 5 · ${urgencyLabels[level]}` : `${level} de 5`}
+                  onChange={() => {
+                    setUrgency(level);
+                    setCopyState('idle');
+                  }} />
+                <span>{level}</span>
+              </label>
+            ))}
+          </div>
+          <div className="booking-urgency-labels" aria-hidden="true">
+            <span>{urgencyLabels[0]}</span><span>{urgencyLabels[5]}</span>
+          </div>
+          {urgency !== null && <button className="booking-urgency-clear" type="button" onClick={() => {
+            setUrgency(null);
+            setCopyState('idle');
+            firstUrgency.current?.focus();
+          }}>Quitar selección</button>}
         </fieldset>
         <label className="booking-preview">Mensaje para Instagram
           <textarea ref={preview} value={message} rows={7} readOnly />
