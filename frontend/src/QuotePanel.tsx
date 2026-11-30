@@ -138,7 +138,8 @@ export default function QuotePanel({ reducedMotion }: { reducedMotion: boolean }
         </dl>}
         <p>El traslado está incluido hasta {INCLUDED_RADIUS} km en línea recta desde la esquina de Av. Chapultepec y Av. Cuauhtémoc. Fuera de ese radio, se estiman $22 MXN por km adicional.</p>
         <p>La primera valoración reduce hasta {money(DISCOUNTS.first)}. El paquete reduce {money(DISCOUNTS.monthly)} por sesión. Las horas confirmadas como libres en las próximas 24 horas reciben hasta {money(LAST_MINUTE_DISCOUNT)} adicionales de descuento en esa sesión. La tarifa de sesión tiene un mínimo de {money(MINIMUM)} MXN.</p>
-        <p>Las sesiones duran una hora. Puedes cotizar a las {HOURS.map(hourLabel).join(', ')}. Confirma disponibilidad por Instagram. Puedes pagar en efectivo o mediante transferencia bancaria.</p>
+        <p>Las sesiones duran una hora. Puedes cotizar a las {HOURS.map(hourLabel).join(', ')}. Confirma disponibilidad por Instagram.</p>
+        <p>El pago se realiza en persona al iniciar la sesión, en el punto de encuentro. Puedes pagar en efectivo o por transferencia bancaria.</p>
       </dialog>
     </section>
   );
