@@ -340,7 +340,7 @@ h1, h2, p { margin: 0; }
 .modal h2 { margin-top: 6px; font-size: clamp(27px, 5vw, 44px); letter-spacing: -.068em; }
 .modal > p:not(.kicker) { font-size: .92rem; line-height: 1.48; color: var(--muted); margin-top: 11px; }
 .booking-modal h2 { padding-inline-end: 35px; }
-.booking-form { display: grid; gap: 12px; margin-top: 16px; }
+.booking-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 16px; }
 .booking-form .booking-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .booking-form .fields input { font-size: 1rem; }
 .booking-payment { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
@@ -382,7 +382,7 @@ h1, h2, p { margin: 0; }
 .booking-help { color: var(--muted); font-size: .78rem; line-height: 1.4; }
 .booking-help a { display: block; width: fit-content; margin-top: 6px; text-decoration: underline; }
 .booking-form .book-appointment { margin-inline-start: 0; white-space: normal; min-height: 44px; }
-.booking-web { justify-self: center; text-decoration: underline; text-align: center; }
+.booking-web { justify-self: center; max-inline-size: 100%; white-space: normal; text-decoration: underline; text-align: center; }
 .booking-web:disabled { opacity: .55; }
 @media (max-width: 460px) {
   .booking-modal { padding: 20px; }
