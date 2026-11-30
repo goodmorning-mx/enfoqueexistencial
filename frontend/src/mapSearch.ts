@@ -17,7 +17,7 @@ const nomaddicts: PlaceMatch = {
 
 const nonVenueTags = new Set(['place', 'boundary', 'highway', 'natural', 'landuse', 'waterway']);
 
-function placeMatches(payload: unknown): PlaceMatch[] {
+function placeMatches(payload: unknown, preferPrecise = true): PlaceMatch[] {
   if (!payload || typeof payload !== 'object' || !('features' in payload) || !Array.isArray(payload.features)) {
     throw new Error('Invalid place search response');
   }
@@ -51,7 +51,9 @@ function placeMatches(payload: unknown): PlaceMatch[] {
     const key = venue ? `${label}:${point.join(',')}` : label;
     if (!matches.has(key)) matches.set(key, { point, label, approximate: !venue && !number });
   }
-  return [...matches.values()].sort((a, b) => Number(a.approximate) - Number(b.approximate)).slice(0, 6);
+  const places = [...matches.values()];
+  if (preferPrecise) places.sort((a, b) => Number(a.approximate) - Number(b.approximate));
+  return places.slice(0, 6);
 }
 
 export async function searchPlaces(query: string, signal: AbortSignal) {
@@ -74,4 +76,15 @@ export async function searchPlaces(query: string, signal: AbortSignal) {
   const response = await fetch(url, { signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
   if (!response.ok) throw new Error('Place search unavailable');
   return placeMatches(await response.json());
+}
+
+export async function findPlaceNearPin([lng, lat]: Point, signal: AbortSignal) {
+  const url = new URL('https://photon.komoot.io/reverse');
+  url.search = new URLSearchParams({ lon: String(lng), lat: String(lat), radius: '0.12', limit: '5' }).toString();
+  url.searchParams.append('layer', 'house');
+  url.searchParams.append('layer', 'street');
+  url.searchParams.append('layer', 'other');
+  const response = await fetch(url, { signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+  if (!response.ok) throw new Error('Pin address lookup unavailable');
+  return placeMatches(await response.json(), false)[0]?.label ?? '';
 }
