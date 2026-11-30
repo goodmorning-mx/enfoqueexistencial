@@ -125,7 +125,7 @@ export default function BookingDialog({ details, onClose }: { details: BookingDe
         </div>
         {lookingUpPlace && <p className="booking-help" role="status">Buscando una dirección cerca del pin…</p>}
         <fieldset className="booking-payment" disabled={copying}>
-          <legend>Forma de pago</legend>
+          <legend>Forma de pago (Se paga en persona)</legend>
           <div className="booking-payment-options">
             {paymentMethods.map(method => (
               <label key={method}>
@@ -169,7 +169,7 @@ export default function BookingDialog({ details, onClose }: { details: BookingDe
         </label>
         <p className="booking-help">Al continuar se copia el mensaje. Pégalo y envíalo en el chat para confirmar disponibilidad.</p>
         <button className="book-appointment" type="submit" disabled={copying || lookingUpPlace}>
-          {copying ? 'Copiando…' : 'Mandar Este Mensaje A Nuestro Instagram'} <span aria-hidden="true">↗</span>
+          {copying ? 'Copiando…' : 'Copiar Mensaje y Mandar Por Instagram'} <span aria-hidden="true">↗</span>
         </button>
         {copyState === 'manual' ? (
           <div className="booking-help">
