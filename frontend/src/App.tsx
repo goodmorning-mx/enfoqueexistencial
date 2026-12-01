@@ -155,7 +155,7 @@ export default function App() {
         <h2 id="about-title">Tú eliges el lugar.</h2>
         <p>La psicoterapia existencial es un espacio para explorar cómo vives lo que te pasa, qué te importa y qué posibilidades tienes. Puedes empezar con una decisión, un cambio o una pregunta que todavía no sabes cómo formular.</p>
         <p>Elegir el lugar es una forma de tener libertad desde el inicio. Conversamos de igual a igual y acordamos contigo cómo cuidar tu privacidad en el espacio que prefieras.</p>
-        <p>Si hay ruido, podemos usar audífonos. Si prefieres escribir en un sitio público, podemos comunicarnos por texto mientras estamos ahí, en persona.</p>
+        <p>Si hay ruido, podemos usar audífonos. Si sientes que nos escuchan en el sitio público, podemos comunicarnos por texto mientras estamos ahí, en persona.</p>
       </dialog>
 
       <dialog {...dismissOnBackdrop} ref={gallery} className="modal photo-modal" aria-label="Galería de Ciudad de México">
