@@ -31,6 +31,7 @@ function useReducedMotion() {
 
 export default function App() {
   const [panel, setPanel] = useState<'home' | 'quote'>('home');
+  const [aboutSection, setAboutSection] = useState<'how' | 'who'>('how');
   const [appointmentsOpen, setAppointmentsOpen] = useState(false);
   const [recentAppointment, setRecentAppointment] = useState<TrackedAppointment | null>(null);
   const [scheduleRevision, setScheduleRevision] = useState(0);
@@ -93,7 +94,7 @@ export default function App() {
         <div className="header-actions">
           <button className="plain-button desktop-appointments" type="button" aria-haspopup="dialog"
             onClick={() => openAppointments(null)}>Mis Citas</button>
-          <button className="plain-button" type="button" onClick={() => about.current?.showModal()}>Cómo funciona <span aria-hidden="true">↗</span></button>
+          <button className="plain-button" type="button" onClick={() => { setAboutSection('how'); about.current?.showModal(); }}>Cómo funciona <span aria-hidden="true">↗</span></button>
         </div>
       </header>
 
@@ -151,11 +152,29 @@ export default function App() {
 
       <dialog {...dismissOnBackdrop} ref={about} className="modal" aria-labelledby="about-title">
         <form method="dialog"><button className="icon-button modal-close" aria-label="Cerrar">×</button></form>
-        <p className="kicker">CÓMO FUNCIONA</p>
-        <h2 id="about-title">Tú eliges el lugar.</h2>
-        <p>La psicoterapia existencial es un espacio para explorar cómo vives lo que te pasa, qué te importa y qué posibilidades tienes. Puedes empezar con una decisión, un cambio o una pregunta que todavía no sabes cómo formular.</p>
-        <p>Elegir el lugar es una forma de tener libertad desde el inicio. Conversamos de igual a igual y acordamos contigo cómo cuidar tu privacidad en el espacio que prefieras.</p>
-        <p>Si hay ruido, podemos usar audífonos. Si sientes que nos escuchan en el sitio público, podemos comunicarnos por texto mientras estamos ahí, en persona.</p>
+        <div className="about-tabs" role="group" aria-label="Información sobre la terapia">
+          <button type="button" aria-pressed={aboutSection === 'how'} onClick={() => setAboutSection('how')}>Cómo funciona</button>
+          <button type="button" aria-pressed={aboutSection === 'who'} onClick={() => setAboutSection('who')}>Para quién es</button>
+        </div>
+        {aboutSection === 'how' ? <>
+          <p className="kicker">CÓMO FUNCIONA</p>
+          <h2 id="about-title">Tú eliges el lugar.</h2>
+          <p>La psicoterapia existencial es un espacio para explorar cómo vives lo que te pasa, qué te importa y qué posibilidades tienes. Puedes empezar con una decisión, un cambio o una pregunta que todavía no sabes cómo formular.</p>
+          <p>Elegir el lugar es una forma de tener libertad desde el inicio. Conversamos de igual a igual y acordamos contigo cómo cuidar tu privacidad en el espacio que prefieras.</p>
+          <p>Si hay ruido, podemos usar audífonos. Si sientes que nos escuchan en el sitio público, podemos comunicarnos por texto mientras estamos ahí, en persona.</p>
+        </> : <>
+          <p className="kicker">PARA QUIÉN ES</p>
+          <h2 id="about-title">Psicoterapia Existencial Al Aire Libre o Caminando</h2>
+          <p>Caminar es opcional. La sesión también puede ser al aire libre sin caminar. Puede ser una alternativa si:</p>
+          <ul className="about-benefits">
+            <li>Te incomoda el contacto visual directo o conversar cara a cara.</li>
+            <li>Vives con ansiedad o depresión, te cuesta permanecer sentado y te gustaría explorar si conversar mientras caminas te resulta más cómodo.</li>
+            <li>Eres adolescente o prefieres evitar un consultorio que te parezca rígido o poco atractivo.</li>
+            <li>Te interesa explorar tus ideas con una sensación de libertad y conexión con el entorno natural.</li>
+            <li>Valoras la actividad física como parte de tu bienestar mental y emocional.</li>
+          </ul>
+          <p>Acordamos contigo el punto de encuentro, el ritmo y las pausas. Cada persona vive la experiencia de manera distinta.</p>
+        </>}
       </dialog>
 
       <dialog {...dismissOnBackdrop} ref={gallery} className="modal photo-modal" aria-label="Galería de Ciudad de México">
