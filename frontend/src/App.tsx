@@ -164,7 +164,7 @@ export default function App() {
           <p>Si hay ruido, podemos usar audífonos. Si sientes que nos escuchan en el sitio público, podemos comunicarnos por texto mientras estamos ahí, en persona.</p>
         </> : <>
           <p className="kicker">PARA QUIÉN ES</p>
-          <h2 id="about-title">Psicoterapia Existencial Al Aire Libre o Caminando</h2>
+          <h2 id="about-title" className="about-who-title">Psicoterapia Existencial Al Aire Libre o Caminando</h2>
           <p>Caminar es opcional. La sesión también puede ser al aire libre sin caminar. Puede ser una alternativa si:</p>
           <ul className="about-benefits">
             <li>Te incomoda el contacto visual directo o conversar cara a cara.</li>
