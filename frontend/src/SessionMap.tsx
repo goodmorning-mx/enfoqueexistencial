@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Radar from './effects/Radar.jsx';
 import AddressSearch from './AddressSearch';
 import { MAP_BOUNDS } from './mapSearch';
-import { INCLUDED_RADIUS, ORIGIN, type Point } from './pricing';
+import { INCLUDED_RADIUS, ORIGIN, type Point, type TariffZone } from './pricing';
 
 const mapModule = 'https://unpkg.com/maplibre-gl@6.19.0/dist/maplibre-gl.mjs';
 const boundsPoint = ([lng, lat]: Point): Point => {
@@ -47,11 +47,13 @@ function includedArea() {
   });
 }
 
-export default function SessionMap({ point, price, onPoint, reducedMotion }: {
+export default function SessionMap({ point, price, onPoint, reducedMotion, zone, onZone }: {
   point: Point;
   price: string;
   onPoint: (point: Point, label?: string) => void;
   reducedMotion: boolean;
+  zone: TariffZone;
+  onZone: (zone: TariffZone) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapView | null>(null);
@@ -156,7 +158,15 @@ export default function SessionMap({ point, price, onPoint, reducedMotion }: {
           map.current?.easeTo({ center: location, zoom: 15, duration: reducedMotion ? 0 : 450 });
           container.current?.focus({ preventScroll: true });
         }} />
-        <span className="map-led"><i /> CDMX</span>
+        <label className="map-zone-select">
+          <span className="sr-only">Zona de tarifa</span>
+          <select aria-label="Zona de tarifa" value={zone} onChange={event => onZone(event.target.value as TariffZone)}>
+            <option value="chapultepec">Chapultepec ×1</option>
+            <option value="polanco">Polanco ×2</option>
+            <option value="santa-fe">Santa Fe ×2</option>
+            <option value="condesa">Condesa ×2</option>
+          </select>
+        </label>
       </div>
       {status !== 'ready' && <p className="map-fallback" role="status">
         {status === 'loading' ? 'Cargando mapa de la ciudad…' : 'Mapa no disponible por el momento.'}
