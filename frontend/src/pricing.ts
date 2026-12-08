@@ -1,6 +1,13 @@
 export type Point = [longitude: number, latitude: number];
 export type PlaceType = 'inside' | 'outside';
 export type Plan = 'single' | 'first' | 'monthly';
+export type TariffZone = 'chapultepec' | 'polanco' | 'santa-fe' | 'condesa';
+export const ZONE_MULTIPLIERS: Record<TariffZone, number> = {
+  chapultepec: 1, polanco: 2, 'santa-fe': 2, condesa: 2,
+};
+export const ZONE_LABELS: Record<TariffZone, string> = {
+  chapultepec: 'Chapultepec 79', polanco: 'Polanco', 'santa-fe': 'Santa Fe', condesa: 'Condesa',
+};
 
 // Nomaddicts Hostal, Av. Chapultepec 79, Ciudad de México.
 export const ORIGIN: Point = [-99.1532714, 19.4262867];
@@ -60,7 +67,9 @@ export function quoteSession(options: {
   placeType: PlaceType;
   plan: Plan;
   lastMinute: boolean;
+  zone?: TariffZone;
 }) {
+  const multiplier = ZONE_MULTIPLIERS[options.zone ?? 'chapultepec'];
   const distance = distanceKm(options.point);
   // Approximate incremental travel cost, rounded to the nearest peso.
   const travel = Math.round(Math.max(0, distance - INCLUDED_RADIUS) * 22);
@@ -71,6 +80,7 @@ export function quoteSession(options: {
   const first = Math.max(MINIMUM, followup - (options.lastMinute ? LAST_MINUTE_DISCOUNT : 0));
   const sessions = options.plan === 'monthly' ? PACKAGE_SIZE : 1;
   const total = first + (sessions - 1) * followup;
-  return { distance, travel, hour, place, discount: subtotal - first, total, perSession: total / sessions,
-    firstSession: first, regularSession: followup };
+  return { distance, multiplier, travel: travel * multiplier, hour: hour * multiplier, place: place * multiplier,
+    discount: (subtotal - first) * multiplier, total: total * multiplier, perSession: (total * multiplier) / sessions,
+    firstSession: first * multiplier, regularSession: followup * multiplier };
 }
