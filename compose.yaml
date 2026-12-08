@@ -26,6 +26,7 @@ services:
       APP_NAME: ${APP_NAME:-GoodMorning MVP Template API}
       APP_ENV: ${APP_ENV:-local}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:8080}
+      GM_AUTH_JWT_SECRET: ${GM_AUTH_JWT_SECRET:-}
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://goodmorning:goodmorning_local_password@postgres:5432/goodmorning_mvp}
     # Local development port mapping only; public Coolify URLs must not include ports.
     ports:
