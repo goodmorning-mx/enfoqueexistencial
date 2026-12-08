@@ -6,7 +6,7 @@ import SessionMap from './SessionMap';
 import {
   BASE, DISCOUNTS, HOURS, INCLUDED_RADIUS, LAST_MINUTE_DISCOUNT, MINIMUM, ORIGIN, PACKAGE_SIZE,
   hourLabel, localToday, minutesUntil, money, quoteSession, slotKey,
-  type Hour, type PlaceType, type Plan, type Point,
+  type Hour, type PlaceType, type Plan, type Point, type TariffZone, ZONE_LABELS,
 } from './pricing';
 
 const modalities = { inside: 'Establecimiento', outside: 'Al aire libre' } satisfies Record<PlaceType, string>;
@@ -27,6 +27,7 @@ export default function QuotePanel({ reducedMotion, scheduleRevision, onRequeste
   const [selection, setSelection] = useState<{ day: string; hours: Hour[] } | null>(null);
   const [availability, setAvailability] = useState<{ day: string; data: Availability | null } | null>(null);
   const [retry, setRetry] = useState(0);
+  const [zone, setZone] = useState<TariffZone>('chapultepec');
   const [location, setLocation] = useState<{ point: Point; label: string }>({ point: ORIGIN, label: originLabel });
   const [placeType, setPlaceType] = useState<PlaceType>('inside');
   const [plan, setPlan] = useState<Plan>('single');
@@ -92,7 +93,7 @@ export default function QuotePanel({ reducedMotion, scheduleRevision, onRequeste
     ? selection.hours.filter(hour => availableHours.includes(hour))
     : availableHours.slice(0, 1);
   const quotes = hours.map((hour, index) => quoteSession({
-    point: location.point, hour, placeType, plan: plan === 'first' && index > 0 ? 'single' : plan,
+    point: location.point, hour, placeType, plan: plan === 'first' && index > 0 ? 'single' : plan, zone,
     lastMinute: index === 0 && minutesUntil(selectedDate, hour, now) <= 24 * 60 && openSlots.has(slotKey(selectedDate, hour)),
   }));
   const quote = quotes[0];
@@ -113,6 +114,7 @@ export default function QuotePanel({ reducedMotion, scheduleRevision, onRequeste
     setBooking({
       place: location.label,
       point: location.point,
+      zone: ZONE_LABELS[zone],
       date: selectedDate,
       hours,
       modality: modalities[placeType],
@@ -130,7 +132,7 @@ export default function QuotePanel({ reducedMotion, scheduleRevision, onRequeste
         <div><p className="kicker"><span className="signal-dot" /> COTIZADOR</p><h2 id="quote-title">Tu vida, <span className="quote-highlight">tu escenario.</span></h2></div>
         <p>Busca un lugar o mueve el pin.<br />Elige fecha, hora y modalidad.</p>
       </div>
-      <SessionMap point={location.point} price={quote ? money(perSession) + ' / h' : 'Elige un horario'}
+      <SessionMap point={location.point} price={quote ? money(perSession) + ' / h' : 'Elige un horario'} zone={zone} onZone={setZone}
         onPoint={(point, label) => setLocation(current => {
           const samePoint = current.point[0] === point[0] && current.point[1] === point[1];
           if (!label && samePoint) return current;
@@ -203,17 +205,18 @@ export default function QuotePanel({ reducedMotion, scheduleRevision, onRequeste
         <p className="kicker">TU COTIZACIÓN</p>
         <h2 id="tariff-title">Cómo se calcula.</h2>
         {quote && <dl className="rates">
-          <div><dt>Tarifa base por hora</dt><dd>{money(BASE)}</dd></div>
+          <div><dt>Tarifa base por hora</dt><dd>{money(BASE * quote.multiplier)}</dd></div>
           <div><dt>Traslado · {quote.distance.toFixed(1)} km</dt><dd>+{money(quote.travel)}</dd></div>
           {hours.length === 1 && <div><dt>Ajuste por horario</dt><dd>+{money(quote.hour)}</dd></div>}
           <div><dt>Ajuste por modalidad</dt><dd>+{money(quote.place)}</dd></div>
           {hours.length === 1 && <div><dt>Descuentos de la primera sesión</dt><dd>−{money(quote.discount)}</dd></div>}
+          {quote.multiplier > 1 && <div><dt>Tarifa de zona · {ZONE_LABELS[zone]}</dt><dd>×{quote.multiplier}</dd></div>}
           {hours.map((hour, index) => <div key={hour}><dt>Sesión a las {hourLabel(hour)}</dt><dd>{money(quotes[index].firstSession)}</dd></div>)}
           {remaining > 0 && <div><dt>{remaining} por acordar · estimación</dt><dd>{money(remaining * quote.regularSession)}</dd></div>}
           <div className="rates-total"><dt>{sessionCount > 1 ? `Total por ${sessionCount} sesiones` : 'Total por hora'}</dt><dd>{money(total)} MXN</dd></div>
         </dl>}
         <p>El traslado está incluido hasta {INCLUDED_RADIUS} km en línea recta desde la esquina de Av. Chapultepec y Av. Cuauhtémoc. Fuera de ese radio, se estiman $22 MXN por km adicional.</p>
-        <p>La primera valoración reduce hasta {money(DISCOUNTS.first)}. El paquete reduce {money(DISCOUNTS.monthly)} por sesión. Las horas confirmadas como libres en las próximas 24 horas reciben hasta {money(LAST_MINUTE_DISCOUNT)} adicionales de descuento en esa sesión. La tarifa de sesión tiene un mínimo de {money(MINIMUM)} MXN.</p>
+        <p>{quote.multiplier > 1 && <>La tarifa de {ZONE_LABELS[zone]} duplica los importes del esquema de Chapultepec 79, incluidos ajustes, descuentos y mínimo. </>}La primera valoración reduce hasta {money(DISCOUNTS.first * quote.multiplier)}. El paquete reduce {money(DISCOUNTS.monthly * quote.multiplier)} por sesión. Las horas confirmadas como libres en las próximas 24 horas reciben hasta {money(LAST_MINUTE_DISCOUNT * quote.multiplier)} adicionales de descuento en esa sesión. La tarifa de sesión tiene un mínimo de {money(MINIMUM * quote.multiplier)} MXN.</p>
         <p>Las sesiones comienzan cada hora de 3:00 a 9:00 p. m. La aprobación protege la sesión y la hora siguiente.</p>
         <p>El pago se realiza en persona al iniciar la sesión, en el punto de encuentro. Puedes pagar en efectivo o por transferencia bancaria.</p>
       </dialog>
