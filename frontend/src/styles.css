@@ -211,6 +211,17 @@ h1, h2, p { margin: 0; }
   line-height: 1.3;
 }
 .map-search-status:empty { display: none; }
+.map-zone-select { display: block; flex: 0 0 auto; min-width: 0; }
+.map-zone-select select {
+  width: 126px;
+  min-height: 32px;
+  border: 1px solid #b9ef7255;
+  border-radius: 5px;
+  padding: 5px 6px;
+  background: #10180fed;
+  color: #e9f7db;
+  font: 500 .64rem var(--mono);
+}
 .map-search-results {
   min-height: 0;
   max-height: 180px;
