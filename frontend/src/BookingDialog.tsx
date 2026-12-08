@@ -15,6 +15,7 @@ const urgencyLabels: Partial<Record<UrgencyLevel, string>> = { 0: 'Menos urgente
 export type BookingDetails = {
   place: string;
   point: Point;
+  zone: string;
   date: string;
   hours: Hour[];
   modality: string;
@@ -56,6 +57,7 @@ export default function BookingDialog({ details, onClose, onRequested, onConflic
     '',
     `👤 Nombre: ${name.trim() || '[tu nombre]'}`,
     `🗺️ Lugar: ${place.trim() || '[lugar o dirección]'}`,
+    `📌 Zona de tarifa: ${details.zone}`,
     `📍 Pin de la cotización: ${pinLink}`,
     `📅 Fecha: ${formattedDate}`,
     `🕒 Horario: ${details.hours.map(hourLabel).join(' · ')} (CDMX)`,
