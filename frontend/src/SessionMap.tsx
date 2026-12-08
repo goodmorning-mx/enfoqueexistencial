@@ -47,13 +47,12 @@ function includedArea() {
   });
 }
 
-export default function SessionMap({ point, price, onPoint, reducedMotion, zone, onZone }: {
+export default function SessionMap({ point, price, onPoint, reducedMotion, zoneLabel }: {
   point: Point;
   price: string;
-  onPoint: (point: Point, label?: string) => void;
+  onPoint: (point: Point, label?: string, zone?: TariffZone) => void;
   reducedMotion: boolean;
-  zone: TariffZone;
-  onZone: (zone: TariffZone) => void;
+  zoneLabel: string;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapView | null>(null);
@@ -117,7 +116,6 @@ export default function SessionMap({ point, price, onPoint, reducedMotion, zone,
           const next = boundsPoint(pointOf(pin.getLngLat()));
           initial.current.onPoint(next);
         };
-        pin.on('drag', move);
         pin.on('dragend', move);
         view.on('click', event => initial.current.onPoint(boundsPoint(pointOf(event.lngLat))));
         setStatus('ready');
@@ -153,20 +151,12 @@ export default function SessionMap({ point, price, onPoint, reducedMotion, zone,
           mouseInteraction={false} intro={false} dpr={1} />}
       </div>
       <div className="map-top">
-        <AddressSearch onSelect={({ point: location, label }) => {
-          onPoint(location, label);
+        <AddressSearch onSelect={({ point: location, label, zone }) => {
+          onPoint(location, label, zone);
           map.current?.easeTo({ center: location, zoom: 15, duration: reducedMotion ? 0 : 450 });
           container.current?.focus({ preventScroll: true });
         }} />
-        <label className="map-zone-select">
-          <span className="sr-only">Zona de tarifa</span>
-          <select aria-label="Zona de tarifa" value={zone} onChange={event => onZone(event.target.value as TariffZone)}>
-            <option value="chapultepec">Chapultepec ×1</option>
-            <option value="polanco">Polanco ×2</option>
-            <option value="santa-fe">Santa Fe ×2</option>
-            <option value="condesa">Condesa ×2</option>
-          </select>
-        </label>
+        <span className="map-led" role="status">{zoneLabel}</span>
       </div>
       {status !== 'ready' && <p className="map-fallback" role="status">
         {status === 'loading' ? 'Cargando mapa de la ciudad…' : 'Mapa no disponible por el momento.'}
