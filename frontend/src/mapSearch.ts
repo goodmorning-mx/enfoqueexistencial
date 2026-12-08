@@ -1,8 +1,10 @@
-import { ORIGIN, type Point } from './pricing';
+import { ORIGIN, type Point, type TariffZone } from './pricing';
+
+import { zoneFromAddress } from './tariffZones';
 
 export const MAP_BOUNDS: [Point, Point] = [[-99.4, 19.12], [-98.94, 19.61]];
 
-export type PlaceMatch = { label: string; point: Point; approximate: boolean };
+export type PlaceMatch = { label: string; point: Point; approximate: boolean; zone?: TariffZone };
 
 export function isInMapBounds([lng, lat]: Point) {
   const [[west, south], [east, north]] = MAP_BOUNDS;
@@ -49,7 +51,8 @@ function placeMatches(payload: unknown, preferPrecise = true): PlaceMatch[] {
       .filter((part, index, parts) => part && parts.indexOf(part) === index).join(', ');
     // Keep branches with the same name when the provider gives different locations.
     const key = venue ? `${label}:${point.join(',')}` : label;
-    if (!matches.has(key)) matches.set(key, { point, label, approximate: !venue && !number });
+    const zone = zoneFromAddress(field('locality'), field('district'), field('neighbourhood'), field('suburb'));
+    if (!matches.has(key)) matches.set(key, { point, label, zone, approximate: !venue && !number });
   }
   const places = [...matches.values()];
   if (preferPrecise) places.sort((a, b) => Number(a.approximate) - Number(b.approximate));
@@ -86,5 +89,5 @@ export async function findPlaceNearPin([lng, lat]: Point, signal: AbortSignal) {
   url.searchParams.append('layer', 'other');
   const response = await fetch(url, { signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
   if (!response.ok) throw new Error('Pin address lookup unavailable');
-  return placeMatches(await response.json(), false)[0]?.label ?? '';
+  return placeMatches(await response.json(), false)[0];
 }
