@@ -6,7 +6,7 @@ import SessionMap from './SessionMap';
 import {
   BASE, DISCOUNTS, HOURS, INCLUDED_RADIUS, LAST_MINUTE_DISCOUNT, MINIMUM, ORIGIN, PACKAGE_SIZE,
   hourLabel, localToday, minutesUntil, money, quoteSession, slotKey,
-  type Hour, type PlaceType, type Plan, type Point, type TariffZone, ZONE_LABELS,
+  type Hour, type PlaceType, type Plan, type Point, type TariffZone, ZONE_LABELS, ZONE_MULTIPLIERS,
 } from './pricing';
 
 const modalities = { inside: 'Establecimiento', outside: 'Al aire libre' } satisfies Record<PlaceType, string>;
@@ -97,6 +97,10 @@ export default function QuotePanel({ reducedMotion, scheduleRevision, onRequeste
     lastMinute: index === 0 && minutesUntil(selectedDate, hour, now) <= 24 * 60 && openSlots.has(slotKey(selectedDate, hour)),
   }));
   const quote = quotes[0];
+  // Availability loads asynchronously, so quote can be undefined on the first
+  // render (or when no future slots are available). Keep the breakdown copy
+  // renderable while still showing the selected zone's pricing rules.
+  const tariffMultiplier = quote?.multiplier ?? ZONE_MULTIPLIERS[zone];
   const sessionCount = plan === 'monthly' ? PACKAGE_SIZE : hours.length;
   const remaining = sessionCount - hours.length;
   const subtotal = quotes.reduce((sum, item) => sum + item.firstSession, 0);
@@ -216,7 +220,7 @@ export default function QuotePanel({ reducedMotion, scheduleRevision, onRequeste
           <div className="rates-total"><dt>{sessionCount > 1 ? `Total por ${sessionCount} sesiones` : 'Total por hora'}</dt><dd>{money(total)} MXN</dd></div>
         </dl>}
         <p>El traslado está incluido hasta {INCLUDED_RADIUS} km en línea recta desde la esquina de Av. Chapultepec y Av. Cuauhtémoc. Fuera de ese radio, se estiman $22 MXN por km adicional.</p>
-        <p>{quote.multiplier > 1 && <>La tarifa de {ZONE_LABELS[zone]} duplica los importes del esquema de Chapultepec 79, incluidos ajustes, descuentos y mínimo. </>}La primera valoración reduce hasta {money(DISCOUNTS.first * quote.multiplier)}. El paquete reduce {money(DISCOUNTS.monthly * quote.multiplier)} por sesión. Las horas confirmadas como libres en las próximas 24 horas reciben hasta {money(LAST_MINUTE_DISCOUNT * quote.multiplier)} adicionales de descuento en esa sesión. La tarifa de sesión tiene un mínimo de {money(MINIMUM * quote.multiplier)} MXN.</p>
+        <p>{tariffMultiplier > 1 && <>La tarifa de {ZONE_LABELS[zone]} duplica los importes del esquema de Chapultepec 79, incluidos ajustes, descuentos y mínimo. </>}La primera valoración reduce hasta {money(DISCOUNTS.first * tariffMultiplier)}. El paquete reduce {money(DISCOUNTS.monthly * tariffMultiplier)} por sesión. Las horas confirmadas como libres en las próximas 24 horas reciben hasta {money(LAST_MINUTE_DISCOUNT * tariffMultiplier)} adicionales de descuento en esa sesión. La tarifa de sesión tiene un mínimo de {money(MINIMUM * tariffMultiplier)} MXN.</p>
         <p>Las sesiones comienzan cada hora de 3:00 a 9:00 p. m. La aprobación protege la sesión y la hora siguiente.</p>
         <p>El pago se realiza en persona al iniciar la sesión, en el punto de encuentro. Puedes pagar en efectivo o por transferencia bancaria.</p>
       </dialog>
